@@ -241,7 +241,7 @@ def count_page_versions(versions, base_filter=None):
 
     Only versions that can actually be downloaded count: with files and not early
     access / paid. Counting gated versions made the badge promise versions the
-    "Also download" checklist could not offer (model 2674806 under a MOSS filter:
+    version checklist could not let you tick (model 2674806 under a MOSS filter:
     badge "3 versions", checklist empty because the other two are early access).
     With no base filter every version is `in_filter` and `other_bases` is 0.
     """
@@ -325,39 +325,55 @@ def count_versions_left_behind(versions, queued_ids, base_filter=None, installed
     return left
 
 def build_version_checklist(versions, display_choices, displayed, base_filter=None):
-    """Choices for the detail panel's "Also download" checklist.
+    """The detail panel's version checklist: what gets downloaded.
 
-    `display_choices` are the version dropdown's decorated labels. Lists the other
-    versions of the page a user could add to the download: inside the active base
-    filter, not the one already shown (Download always takes that one), not
-    installed, and not early access / paid (the pre-flight would refuse them).
-    Returns (choices, label).
+    Lists every version of the page inside the active base filter (the one shown
+    in the dropdown included), keeping the dropdown's labels so "[Installed]" and
+    "(Early Access)" / "(Paid)" stay visible. Only the shown version is ticked by
+    default, and only when it can be downloaded. Returns (choices, default, label).
     """
-    displayed_name = strip_version_suffixes(displayed)
     choices = []
-    gated = 0
+    default = []
+    other_bases = 0
+    displayed_label = str(displayed or '')
     for label in display_choices or []:
         name = strip_version_suffixes(label)
-        if not name or name == displayed_name or '[Installed]' in str(label):
-            continue
         version = next((v for v in versions or []
                         if isinstance(v, dict) and v.get('name') == name), None)
         if not version or not version.get('files'):
             continue
         if not version_matches_base_filter(version, base_filter):
+            other_bases += 1
             continue
-        if is_access_gated(version):
-            gated += 1
+        if label in choices:
             continue
-        if name not in choices:
-            choices.append(name)
+        choices.append(label)
+        if (label == displayed_label and '[Installed]' not in str(label)
+                and not is_access_gated(version)):
+            default.append(label)
 
-    label = 'Also download:'
-    if choices:
-        label = f'Also download ({len(choices)} more version{"s" if len(choices) != 1 else ""} on this page):'
-    if gated:
-        label = label.rstrip(':') + f' — {gated} early access / paid not listed:'
-    return choices, label
+    label_text = f'Versions to download ({len(choices)} on this page'
+    if other_bases:
+        label_text += f', +{other_bases} in other base models'
+    label_text += '):'
+    return choices, default, label_text
+
+def downloadable_version_ids(versions, labels):
+    """Version ids for checklist labels that can actually be queued.
+
+    Installed versions are dropped (re-queuing one would only duplicate it under a
+    suffixed name) and so are early access / paid ones (the pre-flight refuses them).
+    """
+    ids = []
+    for label in labels or []:
+        if '[Installed]' in str(label):
+            continue
+        for vid in version_ids_for_display_names(versions, [label]):
+            version = next((v for v in versions or []
+                            if isinstance(v, dict) and v.get('id') == vid), None)
+            if version is not None and not is_access_gated(version) and vid not in ids:
+                ids.append(vid)
+    return ids
 
 def get_availability_label(version_data):
     """Human-readable availability for the detail panel.

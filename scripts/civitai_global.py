@@ -38,7 +38,7 @@ def init():
     last_version = None
     url_list = {}
     download_queue = []
-    # Browser panel "Also download" ticks, kept per model until queued:
+    # Browser panel version-checklist ticks, kept per model until queued:
     # {model_id (str): [version_id, ...]}. Download all selected honors them too.
     panel_extra_selections = {}
 

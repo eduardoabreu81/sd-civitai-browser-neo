@@ -485,10 +485,10 @@ def selected_to_queue(model_list, subfolder, download_start, create_json, curren
         origin: which tab initiated the download ('browser' | 'local') — carried on each
             queue item so the UI can show progress only in the originating tab.
         extra_version_ids: Optional dict mapping model_id (str) -> version IDs the user
-            ticked in the detail panel's "Also download" list. They are queued on top
-            of the resolved versions as ADDITIONS: no retention (nothing installed is
-            replaced), the API filename, and a version suffix when the name would
-            collide with another queued or existing file.
+            ticked in the detail panel's version checklist. For those models they
+            replace auto-resolution and are queued as ADDITIONS: no retention (nothing
+            installed is replaced), the API filename, and a version suffix when the
+            name would collide with another queued or existing file.
         extras_only: queue only the extra versions (the panel already queued the
             version it shows through download_start).
     """
@@ -541,7 +541,9 @@ def selected_to_queue(model_list, subfolder, download_start, create_json, curren
         model_folder = _api.contenttype_folder(content_type, desc)
 
         # Resolve which versions to download
-        if extras_only:
+        if extras_only or str(model_id) in (extra_version_ids or {}):
+            # Ticked in the panel's version checklist: those versions ARE the choice
+            # for this model, so auto-resolution steps aside.
             versions_to_download = []
         elif forced_version_ids and str(model_id) in forced_version_ids:
             # Revamp: user selected specific versions from the update-mode card
@@ -759,7 +761,7 @@ def selected_to_queue(model_list, subfolder, download_start, create_json, curren
             f'<div style="background:#1e1b3a;border:1px solid #4f46e5;border-radius:6px;'
             f'padding:8px 12px;margin:4px 0;color:#c7d2fe;font-size:13px;">'
             f'📚 {len(left_behind)} queued model(s) have other versions you did not download. '
-            f'Open the model and tick them under "Also download" to add them.{rows}{more}'
+            f'Open the model and tick them under "Versions to download" to add them.{rows}{more}'
             f'</div>'
         )
     if notices:
@@ -1050,31 +1052,45 @@ def download_start(download_start, dl_url, model_filename, install_path, model_s
         gr.update(value=html)  # Download Manager HTML
     )
 
-def download_with_extras(download_start_value, dl_url, model_filename, install_path, model_string, version_name, model_sha256, model_id, create_json, current_html, extra_labels=None, base_filter=None):
-    """Download button of the Browser panel: the shown version, plus any ticked extras.
+def download_with_extras(download_start_value, dl_url, model_filename, install_path, model_string, version_name, model_sha256, model_id, create_json, current_html, checked_labels=None, base_filter=None):
+    """Download button of the Browser panel: download what the version checklist ticks.
 
-    The shown version goes through download_start exactly as before (its file,
-    filename and folder come from the panel). Ticked "Also download" versions are
-    then queued as additions through selected_to_queue.
+    The version shown in the dropdown goes through download_start exactly as before
+    (its file, filename and folder come from the panel) when it is ticked. Every
+    other ticked version is queued as an addition through selected_to_queue. With
+    nothing ticked (or no checklist, i.e. a single-version page) the shown version
+    is downloaded, as it always was.
     """
-    result = download_start(download_start_value, dl_url, model_filename, install_path, model_string,
-                            version_name, model_sha256, model_id, create_json, current_html)
-    if not extra_labels or not model_string:
-        return result
+    if not checked_labels or not model_string:
+        return download_start(download_start_value, dl_url, model_filename, install_path, model_string,
+                              version_name, model_sha256, model_id, create_json, current_html)
 
     model_name, mid = _api.extract_model_info(model_string)
     item = next((it for it in _all_known_items('browser') if _api.model_id_matches(it.get('id'), mid)), None)
-    extra_ids = _api.version_ids_for_display_names((item or {}).get('modelVersions', []), extra_labels)
-    if not extra_ids:
-        return result
-
-    number = result[3].get('value', download_start_value) if isinstance(result[3], dict) else download_start_value
-    html = result[5].get('value', current_html) if isinstance(result[5], dict) else current_html
+    versions = (item or {}).get('modelVersions', [])
+    shown_name = _api.strip_version_suffixes(version_name)
+    shown_ticked = any(_api.strip_version_suffixes(label) == shown_name for label in checked_labels)
+    other_labels = [label for label in checked_labels if _api.strip_version_suffixes(label) != shown_name]
+    other_ids = _api.downloadable_version_ids(versions, other_labels)
     getattr(gl, 'panel_extra_selections', {}).pop(str(mid), None)
+
+    result = None
+    number, html = download_start_value, current_html
+    if shown_ticked:
+        result = download_start(download_start_value, dl_url, model_filename, install_path, model_string,
+                                version_name, model_sha256, model_id, create_json, current_html)
+        if isinstance(result[3], dict):
+            number = result[3].get('value', number)
+        if isinstance(result[5], dict):
+            html = result[5].get('value', html)
+    if not other_ids:
+        return result if result is not None else download_start(
+            download_start_value, dl_url, model_filename, install_path, model_string,
+            version_name, model_sha256, model_id, create_json, current_html)
     return selected_to_queue(
         json.dumps([f"{model_name} ({mid})"]), None, number, create_json, html,
         keep_installed=True, origin='browser', base_filter=base_filter,
-        extra_version_ids={str(mid): extra_ids}, extras_only=True)
+        extra_version_ids={str(mid): other_ids}, extras_only=True)
 
 
 def download_finish(model_filename, version, model_id):
@@ -1110,7 +1126,7 @@ def download_finish(model_filename, version, model_id):
         gr.update(interactive=Del, visible=Del),  # Delete Button
         gr.update(value='<div style="min-height: 0px;"></div>'),  # Download Progress
         gr.update(value=version, choices=version_choices),  # Version Dropdown
-        list(version_choices),  # Version choices state (refreshes "Also download")
+        list(version_choices),  # Version choices state (refreshes the version checklist)
     )
 
 def download_cancel():

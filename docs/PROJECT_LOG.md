@@ -39,6 +39,8 @@
 
 **Follow-up (same day):** the badge counted early-access/paid versions while the checklist cannot offer them, so model 2674806 under a MOSS filter showed "3 versions" with no checklist. `count_page_versions` now skips gated versions too.
 
+**Follow-up 2 (same day, after the first WebUI test):** the checklist now lists EVERY version of the page inside the base filter — the shown one, installed ones and early-access/paid ones — with the dropdown's labels, renamed "Versions to download". The ticked set is what Download queues: the shown version through `download_start` when ticked, the rest as additions (`downloadable_version_ids` drops installed and gated ticks). Only the shown free version starts ticked; nothing ticked falls back to the old single download. A tick on another version also reveals the Download button, which the panel hides while the shown version is installed. In a batch, a model's remembered ticks now REPLACE its auto-resolved version instead of being added on top.
+
 **Known limits:** Deleting a model from the panel refreshes the dropdown but not the checklist (until the next version/model select). Extras use the primary file and the batch folder rules (auto-organize or default subfolder), not the panel's folder box.
 
 ### 2026-11-29 — Free versions no longer blocked by early-access successors

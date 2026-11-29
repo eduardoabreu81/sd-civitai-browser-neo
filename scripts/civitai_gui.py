@@ -412,9 +412,9 @@ def on_ui_tabs():
                 list_versions = gr.Dropdown(label='Version:', choices=[], interactive=False, elem_id='quicksettings0', value=None)
                 file_list = gr.Dropdown(label='File:', choices=[], interactive=False, elem_id='file_list', value=None)
             with gr.Row():
-                # Other versions of the page (inside the base filter) to queue together
-                # with the one shown above. The dropdown keeps driving the panel.
-                version_checklist = gr.CheckboxGroup(label='Also download:', choices=[], value=[], visible=False, interactive=True, elem_id='civitai_version_checklist')
+                # The page's versions (inside the base filter); ticked ones are what
+                # Download queues. The dropdown keeps driving the rest of the panel.
+                version_checklist = gr.CheckboxGroup(label='Versions to download:', choices=[], value=[], visible=False, interactive=True, elem_id='civitai_version_checklist')
                 version_choices_state = gr.State([])
             with gr.Row():
                 with gr.Column(scale=4):
@@ -944,7 +944,7 @@ def on_ui_tabs():
         list_html_input.change(fn=all_visible, inputs=list_html_input, outputs=select_all)
 
         def _version_checklist_update(model_string, displayed, choices, base_filter=None):
-            """Build the "Also download" checklist for the model shown in the panel."""
+            """Build the version checklist for the model shown in the panel."""
             hidden = gr.update(choices=[], value=[], visible=False)
             if not model_string or not choices or not isinstance(gl.json_data, dict):
                 return hidden
@@ -954,26 +954,33 @@ def on_ui_tabs():
             if not item:
                 return hidden
             versions = item.get('modelVersions', [])
-            names, label = _api.build_version_checklist(versions, choices, displayed, base_filter)
-            if not names:
+            labels, default, label = _api.build_version_checklist(versions, choices, displayed, base_filter)
+            if len(labels) < 2:
                 return hidden
-            remembered = {str(v) for v in gl.panel_extra_selections.get(str(mid), [])}
-            value = [n for n in names
-                     if str(next(iter(_api.version_ids_for_display_names(versions, [n])), '')) in remembered]
-            return gr.update(choices=names, value=value, label=label, visible=True)
+            remembered = gl.panel_extra_selections.get(str(mid))
+            if remembered:
+                wanted = {str(v) for v in remembered}
+                value = [lbl for lbl in labels
+                         if str(next(iter(_api.version_ids_for_display_names(versions, [lbl])), '')) in wanted]
+            else:
+                value = default
+            return gr.update(choices=labels, value=value, label=label, visible=True)
 
         def _remember_version_extras(model_string, labels):
-            """Keep the ticked extras per model so Download all selected honors them."""
+            """Keep the ticked versions per model so Download all selected honors them."""
             if not model_string or not isinstance(gl.json_data, dict):
-                return
+                return gr.update()
             _, mid = _api.extract_model_info(re.sub(r'\.\d{3}$', '', str(model_string)))
             item = next((it for it in gl.json_data.get('items', [])
                          if _api.model_id_matches(it.get('id'), mid)), None)
-            ids = _api.version_ids_for_display_names((item or {}).get('modelVersions', []), labels)
+            ids = _api.downloadable_version_ids((item or {}).get('modelVersions', []), labels)
             if ids:
                 gl.panel_extra_selections[str(mid)] = ids
-            else:
-                gl.panel_extra_selections.pop(str(mid), None)
+                # The panel hides Download while the shown version is installed; a
+                # tick on another version must still be downloadable from here.
+                return gr.update(visible=True, interactive=True)
+            gl.panel_extra_selections.pop(str(mid), None)
+            return gr.update()
 
         def update_models_dropdown(input, base_filter=None):
             # If there is no loaded model data, reset all UI elements and show a message
@@ -1586,7 +1593,7 @@ def on_ui_tabs():
         version_checklist.input(
             fn=_remember_version_extras,
             inputs=[list_models, version_checklist],
-            outputs=[],
+            outputs=[download_model],
             show_progress='hidden'
         )
 
@@ -1674,7 +1681,7 @@ def on_ui_tabs():
             # Pass the active Browser base-model filter so a bulk download picks the
             # newest version MATCHING the filter (not the global-newest, which may be
             # a base the user didn't select, e.g. Anima/Chroma).
-            # "Also download" ticks made in the panel travel with the batch; queued
+            # Version-checklist ticks made in the panel travel with the batch; queued
             # models drop out of the memory.
             extras = dict(gl.panel_extra_selections)
             result = _download.selected_to_queue(
@@ -2482,7 +2489,7 @@ def on_ui_settings():
             label='Show a "N versions" badge on cards with several versions',
             section=browser,
             category_id=cat_id
-        ).info('Counts the downloadable versions inside the active base-model filter. Download only takes the selected one; tick more in the "Also download" list of the model panel')
+        ).info('Counts the downloadable versions inside the active base-model filter. Download only takes the selected one; tick the ones you want under "Versions to download" in the model panel')
     )
 
     shared.opts.add_option(

@@ -77,19 +77,39 @@ class TestVersionChecklist(unittest.TestCase):
             out.append(label)
         return out
 
-    def test_lists_free_uninstalled_versions_of_the_filtered_base(self):
-        choices, label = self.api.build_version_checklist(VERSIONS, self._labels(), "Bikini MOSS", MOSS)
-        self.assertEqual(choices, ["Doggystyle MOSS"])
-        self.assertIn("1 more version", label)
-        self.assertIn("2 early access / paid not listed", label)
+    def test_lists_every_version_of_the_filtered_base(self):
+        """The shown version, early access ones and installed ones are all listed,
+        with the dropdown's labels; only the shown free version starts ticked."""
+        labels = self._labels()
+        choices, default, label = self.api.build_version_checklist(VERSIONS, labels, "Bikini MOSS", MOSS)
+        self.assertEqual(choices, [
+            "Cock Near Face MOSS (Early Access)", "Posing Together MOSS (Early Access)",
+            "Bikini MOSS", "Doggystyle MOSS",
+        ])
+        self.assertEqual(default, ["Bikini MOSS"])
+        self.assertEqual(label, "Versions to download (4 on this page, +3 in other base models):")
 
-    def test_without_filter_lists_other_bases_but_not_installed(self):
-        choices, _ = self.api.build_version_checklist(VERSIONS, self._labels(), "Bikini MOSS [Installed]")
-        self.assertEqual(choices, ["Doggystyle MOSS", "Bikini KREA2", "Bikini KLEIN-9B"])
+    def test_without_filter_lists_every_base(self):
+        choices, _, label = self.api.build_version_checklist(VERSIONS, self._labels(), "Bikini MOSS")
+        self.assertEqual(len(choices), 7)
+        self.assertIn("Doggystyle KREA2 [Installed]", choices)
+        self.assertEqual(label, "Versions to download (7 on this page):")
 
-    def test_shown_version_is_never_listed(self):
-        choices, _ = self.api.build_version_checklist(VERSIONS, self._labels(), "Bikini KREA2", ["Krea 2"])
-        self.assertEqual(choices, [])
+    def test_installed_or_gated_shown_version_starts_unticked(self):
+        labels = self._labels()
+        for shown in ("Doggystyle KREA2 [Installed]", "Cock Near Face MOSS (Early Access)"):
+            with self.subTest(shown=shown):
+                _, default, _ = self.api.build_version_checklist(VERSIONS, labels, shown)
+                self.assertEqual(default, [])
+
+    def test_only_queueable_ticks_become_ids(self):
+        self.assertEqual(
+            self.api.downloadable_version_ids(VERSIONS, [
+                "Bikini MOSS", "Doggystyle KREA2 [Installed]",
+                "Cock Near Face MOSS (Early Access)", "Bikini KREA2",
+            ]),
+            [3487714, 3164412],
+        )
 
     def test_labels_map_back_to_ids(self):
         self.assertEqual(
