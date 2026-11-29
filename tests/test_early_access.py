@@ -198,6 +198,72 @@ class TestAvailabilityLabel(unittest.TestCase):
         )
 
 
+class TestFindQueuedVersion(unittest.TestCase):
+    """The download pre-flight must check the version being downloaded.
+
+    Real shape of model 2674806: the two newest versions are in early access,
+    "Bikini MOSS" (3487714) right after them is free. The single-download path
+    queued items without a version id, the lookup fell back to modelVersions[0]
+    and blocked the free version with an "is in Early Access" error.
+    """
+
+    VERSIONS = [
+        {"id": 3491611, "name": "Cock Near Face MOSS",
+         "paidAccess": {"permanent": False, "endsAt": _future()}},
+        {"id": 3489131, "name": "Posing Together MOSS",
+         "paidAccess": {"permanent": False, "endsAt": _future()}},
+        {"id": 3487714, "name": "Bikini MOSS", "paidAccess": None},
+        {"id": 3164412, "name": "Bikini KREA2", "paidAccess": None},
+    ]
+    FREE_URL = "https://civitai.com/api/download/models/3487714?fileId=3396169"
+
+    @classmethod
+    def setUpClass(cls):
+        cls.api = _load_civitai_api_with_stubs()
+
+    def test_version_id_from_download_url(self):
+        self.assertEqual(self.api.version_id_from_download_url(self.FREE_URL), "3487714")
+        self.assertEqual(
+            self.api.version_id_from_download_url("https://civitai.red/api/download/models/42"), "42"
+        )
+        for bad in (None, "", "https://civitai.com/models/2674806", "https://cdn.example/file.safetensors"):
+            with self.subTest(bad=bad):
+                self.assertIsNone(self.api.version_id_from_download_url(bad))
+
+    def test_free_older_version_is_not_blocked_by_gated_successors(self):
+        """No explicit id (the old single-download path): the URL must decide."""
+        version = self.api.find_queued_version(self.VERSIONS, dl_url=self.FREE_URL)
+        self.assertEqual(version["id"], 3487714)
+        self.assertEqual(self.api.get_access_kind(version), self.api.ACCESS_FREE)
+
+    def test_gated_version_is_still_blocked(self):
+        version = self.api.find_queued_version(
+            self.VERSIONS, dl_url="https://civitai.com/api/download/models/3491611?fileId=3401246"
+        )
+        self.assertEqual(self.api.get_access_kind(version), self.api.ACCESS_EARLY)
+
+    def test_explicit_version_id_wins(self):
+        version = self.api.find_queued_version(
+            self.VERSIONS, version_id=3487714,
+            dl_url="https://civitai.com/api/download/models/3491611",
+        )
+        self.assertEqual(version["id"], 3487714)
+
+    def test_unique_version_name_fallback_strips_decorations(self):
+        version = self.api.find_queued_version(self.VERSIONS, version_name="Bikini MOSS [Installed]")
+        self.assertEqual(version["id"], 3487714)
+
+    def test_unidentifiable_version_is_never_guessed(self):
+        """Without a match, return None — never modelVersions[0]."""
+        self.assertIsNone(self.api.find_queued_version(self.VERSIONS))
+        self.assertIsNone(self.api.find_queued_version(
+            self.VERSIONS, version_id=999, dl_url="https://cdn.example/x", version_name="nope"
+        ))
+        dup = self.VERSIONS + [{"id": 1, "name": "Bikini MOSS"}]
+        self.assertIsNone(self.api.find_queued_version(dup, version_name="Bikini MOSS"))
+        self.assertIsNone(self.api.find_queued_version(None, version_id=3487714))
+
+
 class TestStripVersionSuffixes(unittest.TestCase):
     """Dropdown labels carry decorations; resolving a selection back to an API
     version name must remove every one of them, in any order."""

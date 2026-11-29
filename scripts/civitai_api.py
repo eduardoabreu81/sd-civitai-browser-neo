@@ -188,6 +188,38 @@ def strip_version_suffixes(version_display):
                 changed = True
     return name.strip()
 
+_DOWNLOAD_VERSION_ID_RE = re.compile(r'/api/download/models/(\d+)')
+
+def version_id_from_download_url(url):
+    """Return the model-version id embedded in a CivitAI download URL, or None.
+
+    CivitAI file URLs look like `https://civitai.com/api/download/models/{versionId}?fileId=...`.
+    """
+    match = _DOWNLOAD_VERSION_ID_RE.search(str(url or ''))
+    return match.group(1) if match else None
+
+def find_queued_version(versions, version_id=None, dl_url=None, version_name=None):
+    """Find the version a queue item is actually downloading, or None.
+
+    Never guesses: a model can mix free and gated versions (e.g. the newest
+    versions in early access, older ones free), so falling back to
+    `modelVersions[0]` would apply the newest version's gate to an older one.
+    Tries, in order: the explicit version id, the id embedded in the download
+    URL, then a version name that matches exactly one version.
+    """
+    versions = [v for v in (versions or []) if isinstance(v, dict)]
+    for wanted in (version_id, version_id_from_download_url(dl_url)):
+        if wanted:
+            match = next((v for v in versions if str(v.get('id')) == str(wanted)), None)
+            if match:
+                return match
+    name = strip_version_suffixes(version_name)
+    if name:
+        named = [v for v in versions if v.get('name') == name]
+        if len(named) == 1:
+            return named[0]
+    return None
+
 def get_availability_label(version_data):
     """Human-readable availability for the detail panel.
 

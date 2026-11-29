@@ -22,6 +22,14 @@
 
 ## Linha do Tempo
 
+### 2026-11-29 — Free versions no longer blocked by early-access successors
+
+**What changed:** Downloading "Bikini MOSS" (version 3487714, free) of model 2674806 from the Browser failed with "is in Early Access", because the two newest versions of the model are in early access. Root cause: `download_start` (the single Browser download) called `create_model_item` without `version_id`. The pre-flight check in `download_file` then fell back to `modelVersions[0]`, which is the newest version, and applied that version's gate to the version actually selected. The batch path (`selected_to_queue`) already passed the id. Fixes: `download_start` now gets the id from the download URL with the new `_api.version_id_from_download_url()`. `download_file` uses the new `_api.find_queued_version()`, which tries the explicit id, then the id in the URL, then a version name matching exactly one version. If none matches it returns None, and the local pre-flight is skipped: CivitAI's redirect decides, and `get_download_link` already catches purchase pages. Side effect: single downloads now carry `version_id`, so the SHA-mismatch recheck in `download_file` also runs for them.
+
+**Files changed:** `scripts/civitai_api.py`, `scripts/civitai_download.py`, `tests/test_early_access.py`, `docs/PROJECT_LOG.md`.
+
+**Validation:** `TestFindQueuedVersion` (6 tests, built on the real version layout of model 2674806). Full suite: 541 passed (535 before). WebUI smoke test pending: Bikini MOSS should download, and Cock Near Face MOSS should still be blocked until 2026-12-02.
+
 ### 2026-11-15 — Ported three fixes from the kumapo0313 fork + auto-organize on file switch
 
 **Ported (credit: [kumapo0313](https://github.com/kumapo0313/sd-civitai-browser-neo), cherry-picked with `-x`, original authorship kept):**

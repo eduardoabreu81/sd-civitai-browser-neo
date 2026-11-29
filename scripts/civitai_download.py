@@ -967,7 +967,10 @@ def download_start(download_start, dl_url, model_filename, install_path, model_s
     if model_string:
         model_name, _ = _api.extract_model_info(model_string)
     install_path = _resolve_auto_organize_path(model_id, install_path)
-    model_item = create_model_item(dl_url, model_filename, install_path, model_name, version_name, model_sha256, model_id, create_json)
+    # The single-download path has no explicit version id; recover it from the
+    # download URL so the early-access pre-flight checks the selected version.
+    version_id = _api.version_id_from_download_url(dl_url)
+    model_item = create_model_item(dl_url, model_filename, install_path, model_name, version_name, model_sha256, model_id, create_json, version_id=version_id)
 
     if model_item:
         gl.download_queue.append(model_item)
@@ -1168,14 +1171,17 @@ def download_file(url, file_path, install_path, model_id, progress=gr.Progress()
                 model_json = item.get('model_json', {})
                 items = model_json.get('items', [])
                 if items and 'modelVersions' in items[0]:
-                    versions = items[0]['modelVersions'] or []
-                    # Check the version actually queued, not modelVersions[0]:
-                    # a model can mix free and paid versions, so the first entry
-                    # says nothing about the one being downloaded.
-                    queued_id = item.get('version_id')
-                    version = next(
-                        (v for v in versions if queued_id and str(v.get('id')) == str(queued_id)),
-                        versions[0] if versions else None
+                    # Check the version actually queued, never modelVersions[0]:
+                    # a model can mix free and gated versions, so the first entry
+                    # says nothing about the one being downloaded. When the queued
+                    # version can't be identified, skip the local pre-flight and
+                    # let CivitAI's redirect decide (get_download_link catches the
+                    # purchase/early-access page).
+                    version = _api.find_queued_version(
+                        items[0]['modelVersions'],
+                        version_id=item.get('version_id'),
+                        dl_url=item.get('dl_url') or url,
+                        version_name=item.get('version_name'),
                     )
                     if version:
                         access_kind = _api.get_access_kind(version)
