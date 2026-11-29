@@ -354,6 +354,32 @@
     flex-shrink: 0;
 }
 
+/* Versions Badge — the page holds several downloadable versions (inside the
+   active base-model filter); Download only takes the selected one. Indigo, so it
+   reads as information rather than as an access gate or a status. */
+.badges-container .versions-badge {
+    display: flex;
+    height: 22px;
+    padding: 4px 10px;
+    color: #ffffff !important;
+    background: rgba(79, 70, 229, 0.9);
+    border: 1px solid rgba(165, 180, 252, 0.6);
+    border-radius: 10px;
+    box-shadow: 0 2px 8px 0 rgba(67, 56, 202, 0.35);
+    backdrop-filter: blur(6px);
+    font-size: 0.75em;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    pointer-events: none !important;
+    align-items: center;
+    justify-content: center;
+    line-height: 0;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    width: fit-content;
+    white-space: nowrap;
+}
+
 /* NSFW Badge */
 .nsfw-badge {
     display: flex;
@@ -388,6 +414,7 @@
 .civmodelcard:hover .badges-container .nsfw-badge,
 .civmodelcard:hover .badges-container .early-access-badge,
 .civmodelcard:hover .badges-container .paid-badge,
+.civmodelcard:hover .badges-container .versions-badge,
 .civmodelcard:hover .badges-container .status-badge {
     opacity: 0;
     transform: translateX(-10px);

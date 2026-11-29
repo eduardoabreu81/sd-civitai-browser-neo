@@ -26,7 +26,7 @@ def init():
     if not os.path.exists(config_folder):
         os.mkdir(config_folder)
 
-    global download_queue, last_version, cancel_status, recent_model, last_url, json_data, local_json_data, json_info, main_folder, previous_inputs, download_fail, sortNewest, isDownloading, scan_files, from_update_tab, url_list, print, subfolder_json, organization_backup_file, last_organization_backup, update_mode, update_items, local_browser_fallback_items, lora_dex_data, lora_dex_page, lora_dex_page_size, lora_dex_pending, current_browser_source
+    global download_queue, last_version, cancel_status, recent_model, last_url, json_data, local_json_data, json_info, main_folder, previous_inputs, download_fail, sortNewest, isDownloading, scan_files, from_update_tab, url_list, print, subfolder_json, organization_backup_file, last_organization_backup, update_mode, update_items, local_browser_fallback_items, lora_dex_data, lora_dex_page, lora_dex_page_size, lora_dex_pending, current_browser_source, panel_extra_selections
 
     cancel_status = None
     recent_model = None
@@ -38,6 +38,9 @@ def init():
     last_version = None
     url_list = {}
     download_queue = []
+    # Browser panel "Also download" ticks, kept per model until queued:
+    # {model_id (str): [version_id, ...]}. Download all selected honors them too.
+    panel_extra_selections = {}
 
     subfolder_json = os.path.join(config_folder, 'civitai_subfolders.json')
     if not os.path.exists(subfolder_json):

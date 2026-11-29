@@ -412,6 +412,11 @@ def on_ui_tabs():
                 list_versions = gr.Dropdown(label='Version:', choices=[], interactive=False, elem_id='quicksettings0', value=None)
                 file_list = gr.Dropdown(label='File:', choices=[], interactive=False, elem_id='file_list', value=None)
             with gr.Row():
+                # Other versions of the page (inside the base filter) to queue together
+                # with the one shown above. The dropdown keeps driving the panel.
+                version_checklist = gr.CheckboxGroup(label='Also download:', choices=[], value=[], visible=False, interactive=True, elem_id='civitai_version_checklist')
+                version_choices_state = gr.State([])
+            with gr.Row():
                 with gr.Column(scale=4):
                     install_path = gr.Textbox(label='Download folder:', interactive=False, max_lines=1)
                 with gr.Column(scale=2):
@@ -938,6 +943,38 @@ def on_ui_tabs():
 
         list_html_input.change(fn=all_visible, inputs=list_html_input, outputs=select_all)
 
+        def _version_checklist_update(model_string, displayed, choices, base_filter=None):
+            """Build the "Also download" checklist for the model shown in the panel."""
+            hidden = gr.update(choices=[], value=[], visible=False)
+            if not model_string or not choices or not isinstance(gl.json_data, dict):
+                return hidden
+            _, mid = _api.extract_model_info(re.sub(r'\.\d{3}$', '', str(model_string)))
+            item = next((it for it in gl.json_data.get('items', [])
+                         if _api.model_id_matches(it.get('id'), mid)), None)
+            if not item:
+                return hidden
+            versions = item.get('modelVersions', [])
+            names, label = _api.build_version_checklist(versions, choices, displayed, base_filter)
+            if not names:
+                return hidden
+            remembered = {str(v) for v in gl.panel_extra_selections.get(str(mid), [])}
+            value = [n for n in names
+                     if str(next(iter(_api.version_ids_for_display_names(versions, [n])), '')) in remembered]
+            return gr.update(choices=names, value=value, label=label, visible=True)
+
+        def _remember_version_extras(model_string, labels):
+            """Keep the ticked extras per model so Download all selected honors them."""
+            if not model_string or not isinstance(gl.json_data, dict):
+                return
+            _, mid = _api.extract_model_info(re.sub(r'\.\d{3}$', '', str(model_string)))
+            item = next((it for it in gl.json_data.get('items', [])
+                         if _api.model_id_matches(it.get('id'), mid)), None)
+            ids = _api.version_ids_for_display_names((item or {}).get('modelVersions', []), labels)
+            if ids:
+                gl.panel_extra_selections[str(mid)] = ids
+            else:
+                gl.panel_extra_selections.pop(str(mid), None)
+
         def update_models_dropdown(input, base_filter=None):
             # If there is no loaded model data, reset all UI elements and show a message
             if not gl.json_data:
@@ -960,7 +997,9 @@ def on_ui_tabs():
                     gr.update(interactive=False),                            # Save model info button
                     gr.update(
                         value='<div style="font-size: 24px; text-align: center; margin: 50px;">Click the search icon to load models.<br>Use the filter icon to filter results.</div>'
-                    )  # Model list HTML message
+                    ),  # Model list HTML message
+                    gr.update(choices=[], value=[], visible=False),          # Also-download checklist
+                    [],                                                       # Version choices state
                 )
 
             model_string = re.sub(r'\.\d{3}$', '', input)
@@ -1002,7 +1041,10 @@ def on_ui_tabs():
                 model_id_value,                                           # Model ID
                 current_sha256,                                           # Current SHA256
                 gr.update(interactive=True),                       # Save model info button
-                gr.update()                                       # Model list HTML
+                gr.update(),                                      # Model list HTML
+                _version_checklist_update(model_string, model_versions.get('value'),
+                                          model_versions.get('choices'), base_filter),
+                list(model_versions.get('choices') or []),        # Version choices state
             )
 
         model_select.change(
@@ -1025,7 +1067,9 @@ def on_ui_tabs():
                 model_id,
                 current_sha256,
                 save_info,
-                list_html_input
+                list_html_input,
+                version_checklist,
+                version_choices_state
             ]
         )
 
@@ -1532,6 +1576,20 @@ def on_ui_tabs():
             ]
         )
 
+        list_versions.select(
+            fn=_version_checklist_update,
+            inputs=[list_models, list_versions, version_choices_state, base_filter],
+            outputs=[version_checklist],
+            show_progress='hidden'
+        )
+
+        version_checklist.input(
+            fn=_remember_version_extras,
+            inputs=[list_models, version_checklist],
+            outputs=[],
+            show_progress='hidden'
+        )
+
         trained_tags.change(
             fn=lambda v: gr.update(interactive=bool(v and v.strip())),
             inputs=[trained_tags],
@@ -1586,7 +1644,7 @@ def on_ui_tabs():
         )
 
         download_model.click(
-            fn=_download.download_start,
+            fn=_download.download_with_extras,
             inputs=[
                 download_start,
                 dl_url,
@@ -1597,7 +1655,9 @@ def on_ui_tabs():
                 current_sha256,
                 model_id,
                 create_json,
-                download_manager_html
+                download_manager_html,
+                version_checklist,
+                base_filter
             ],
             outputs=[
                 download_model,
@@ -1614,8 +1674,19 @@ def on_ui_tabs():
             # Pass the active Browser base-model filter so a bulk download picks the
             # newest version MATCHING the filter (not the global-newest, which may be
             # a base the user didn't select, e.g. Anima/Chroma).
-            return _download.selected_to_queue(
-                model_list, subfolder, dl_start, create_json_v, html, base_filter=base_filter_v)
+            # "Also download" ticks made in the panel travel with the batch; queued
+            # models drop out of the memory.
+            extras = dict(gl.panel_extra_selections)
+            result = _download.selected_to_queue(
+                model_list, subfolder, dl_start, create_json_v, html, base_filter=base_filter_v,
+                extra_version_ids=extras)
+            try:
+                for entry in json.loads(model_list or '[]'):
+                    _, mid = _api.extract_model_info(entry)
+                    gl.panel_extra_selections.pop(str(mid), None)
+            except Exception:
+                pass
+            return result
 
         download_selected.click(
             fn=_selected_to_queue_filtered,
@@ -1685,8 +1756,15 @@ def on_ui_tabs():
                 cancel_all_model,
                 delete_model,
                 download_progress,
-                list_versions
+                list_versions,
+                version_choices_state
             ],
+            show_progress='hidden'
+        )
+        _download_finish_event.then(
+            fn=_version_checklist_update,
+            inputs=[list_models, list_versions, version_choices_state, base_filter],
+            outputs=[version_checklist],
             show_progress='hidden'
         )
 
@@ -2395,6 +2473,16 @@ def on_ui_settings():
             section=browser,
             category_id=cat_id
         ).info('Versions behind a permanent Buzz purchase. Unlike early access, these never become free')
+    )
+
+    shared.opts.add_option(
+        'civitai_neo_show_versions_badge',
+        shared.OptionInfo(
+            default=True,
+            label='Show a "N versions" badge on cards with several versions',
+            section=browser,
+            category_id=cat_id
+        ).info('Counts the downloadable versions inside the active base-model filter. Download only takes the selected one; tick more in the "Also download" list of the model panel')
     )
 
     shared.opts.add_option(

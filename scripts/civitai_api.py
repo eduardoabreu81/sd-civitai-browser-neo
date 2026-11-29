@@ -220,6 +220,141 @@ def find_queued_version(versions, version_id=None, dl_url=None, version_name=Non
             return named[0]
     return None
 
+def _base_filter_set(base_filter):
+    """Normalize a Browser base-model filter (str, list or None) to a lowercase set."""
+    if not base_filter:
+        return set()
+    values = base_filter if isinstance(base_filter, (list, tuple, set)) else [base_filter]
+    return {str(b).strip().lower() for b in values if b and str(b).strip()}
+
+def version_matches_base_filter(version_data, base_filter):
+    """True when no base filter is active, or the version's baseModel is in it."""
+    wanted = _base_filter_set(base_filter)
+    if not wanted:
+        return True
+    if not isinstance(version_data, dict):
+        return False
+    return (version_data.get('baseModel') or '').strip().lower() in wanted
+
+def count_page_versions(versions, base_filter=None):
+    """Count a model page's downloadable versions as (in_filter, other_bases).
+
+    Only versions with files count. Callers pass the list already trimmed by the
+    early-access / paid hide settings (model_list_html does that in place). With
+    no base filter every version is `in_filter` and `other_bases` is 0.
+    """
+    in_filter = other = 0
+    for version in versions or []:
+        if not isinstance(version, dict) or not version.get('files'):
+            continue
+        if version_matches_base_filter(version, base_filter):
+            in_filter += 1
+        else:
+            other += 1
+    return in_filter, other
+
+def version_ids_for_display_names(versions, display_names):
+    """Map decorated version labels (dropdown / checklist) back to version ids.
+
+    Labels are matched by raw name, first match wins — the same rule the version
+    dropdown already uses. Unknown labels are dropped; order follows the labels.
+    """
+    ids = []
+    for label in display_names or []:
+        name = strip_version_suffixes(label)
+        match = next((v for v in versions or []
+                      if isinstance(v, dict) and v.get('name') == name), None)
+        if match and match.get('id') is not None and match['id'] not in ids:
+            ids.append(match['id'])
+    return ids
+
+def unique_download_filename(install_path, filename, version_name, queued_paths=(), exists=None):
+    """Return a filename that collides with neither a queued download nor a file on disk.
+
+    Two versions of one model often share a filename (``ABG.safetensors`` for three
+    base models). Adding a second one must not replace the first, so on a clash the
+    version name is appended: ``ABG_Bikini MOSS.safetensors``, then ``_2``, ``_3``.
+    """
+    exists = exists or os.path.exists
+    queued = {os.path.normcase(os.path.normpath(str(q))) for q in queued_paths or ()}
+
+    def taken(name):
+        path = os.path.join(str(install_path), name)
+        return exists(path) or os.path.normcase(os.path.normpath(path)) in queued
+
+    if not taken(filename):
+        return filename
+    stem, ext = os.path.splitext(filename)
+    suffix = cleaned_name(str(version_name or '').strip()) or 'v'
+    candidate = f"{stem}_{suffix}{ext}"
+    n = 2
+    while taken(candidate):
+        candidate = f"{stem}_{suffix}_{n}{ext}"
+        n += 1
+    return candidate
+
+def count_versions_left_behind(versions, queued_ids, base_filter=None, installed_index=None):
+    """Count versions in the active base filter that are neither queued nor installed.
+
+    Feeds the batch summary ("N more versions you did not download"). Gated
+    versions are not counted: the pre-flight would refuse them anyway.
+    `installed_index` is build_installed_index()'s dict ('ver_ids', 'hashes').
+    """
+    installed_ids = set()
+    installed_hashes = set()
+    if isinstance(installed_index, dict):
+        installed_ids = {str(v) for v in (installed_index.get('ver_ids') or ())}
+        installed_hashes = {str(h).upper() for h in (installed_index.get('hashes') or ())}
+    queued = {str(v) for v in queued_ids or ()}
+    left = 0
+    for version in versions or []:
+        if not isinstance(version, dict) or not version.get('files'):
+            continue
+        if str(version.get('id')) in queued or str(version.get('id')) in installed_ids:
+            continue
+        if not version_matches_base_filter(version, base_filter) or is_access_gated(version):
+            continue
+        hashes = {str((f.get('hashes') or {}).get('SHA256') or '').upper() for f in version['files']}
+        if hashes & installed_hashes:
+            continue
+        left += 1
+    return left
+
+def build_version_checklist(versions, display_choices, displayed, base_filter=None):
+    """Choices for the detail panel's "Also download" checklist.
+
+    `display_choices` are the version dropdown's decorated labels. Lists the other
+    versions of the page a user could add to the download: inside the active base
+    filter, not the one already shown (Download always takes that one), not
+    installed, and not early access / paid (the pre-flight would refuse them).
+    Returns (choices, label).
+    """
+    displayed_name = strip_version_suffixes(displayed)
+    choices = []
+    gated = 0
+    for label in display_choices or []:
+        name = strip_version_suffixes(label)
+        if not name or name == displayed_name or '[Installed]' in str(label):
+            continue
+        version = next((v for v in versions or []
+                        if isinstance(v, dict) and v.get('name') == name), None)
+        if not version or not version.get('files'):
+            continue
+        if not version_matches_base_filter(version, base_filter):
+            continue
+        if is_access_gated(version):
+            gated += 1
+            continue
+        if name not in choices:
+            choices.append(name)
+
+    label = 'Also download:'
+    if choices:
+        label = f'Also download ({len(choices)} more version{"s" if len(choices) != 1 else ""} on this page):'
+    if gated:
+        label = label.rstrip(':') + f' — {gated} early access / paid not listed:'
+    return choices, label
+
 def get_availability_label(version_data):
     """Human-readable availability for the detail panel.
 
@@ -791,7 +926,7 @@ def update_mode_page_html(content_type_filter, base_filter, tile_count, current_
             current_page > 1, current_page < total_pages)
 
 
-def model_list_html(json_data, target='', *, direct_url=False):
+def model_list_html(json_data, target='', *, direct_url=False, base_filter=None):
     def filter_versions(item, hide_early_access, hide_paid, current_time):
         """Filter model versions by file presence and by the two paid-gate kinds.
 
@@ -1121,6 +1256,20 @@ def model_list_html(json_data, target='', *, direct_url=False):
         else:
             access_badge = ''
 
+        # Versions Badge — the page holds more than one downloadable version inside
+        # the active base-model filter. Download only takes the selected one, so say
+        # so on the card. Browser grid only; the list is already access-filtered.
+        versions_badge = ''
+        if target != 'local' and getattr(opts, 'civitai_neo_show_versions_badge', True):
+            in_filter, other_bases = count_page_versions(item.get('modelVersions'), base_filter)
+            if in_filter > 1:
+                tip = f'{in_filter} downloadable versions on this page'
+                if other_bases:
+                    tip += f' (+{other_bases} in other base models)'
+                versions_badge = (
+                    f'<div class="versions-badge" title="{tip}">{in_filter} versions</div>'
+                )
+
         # Status Badge (New / Updated)
         if status_badge_type:
             status_badge = f'<div class="status-badge {status_badge_type}">{status_badge_type.capitalize()}</div>'
@@ -1179,7 +1328,7 @@ def model_list_html(json_data, target='', *, direct_url=False):
             f'base-model="{base_model}" date="{date}" data-model-id="{model_id}" data-creator="{escape(model_uploader_card)}" '
             f'onclick="{select_onclick}">'
             f'<div class="card-header">'
-            f'<div class="badges-container">{model_type_badge}{access_badge}{status_badge}{nsfw_badge}{source_badge}</div>'
+            f'<div class="badges-container">{model_type_badge}{access_badge}{versions_badge}{status_badge}{nsfw_badge}{source_badge}</div>'
         )
 
         # Marker for Local Models checkboxes so JS can detect them without relying
@@ -1680,7 +1829,7 @@ def initial_model_page(content_type=None, sort_type=None, period_type=None, use_
                 max_page = max(metadata.get('totalPages', 1), current_page)
             else:
                 max_page = max(gl.url_list.keys())
-            HTML = model_list_html(gl.json_data, target=target, direct_url=direct_url)
+            HTML = model_list_html(gl.json_data, target=target, direct_url=direct_url, base_filter=base_filter)
 
     return (
         gr.update(choices=model_list, value='', interactive=True),     # Model List
@@ -1772,7 +1921,7 @@ def next_model_page(content_type, sort_type, period_type, use_search_term, searc
             max_page = max(metadata.get('totalPages', 1), next_page)
         else:
             max_page = max(gl.url_list.keys())
-        HTML = model_list_html(gl.json_data)
+        HTML = model_list_html(gl.json_data, base_filter=base_filter)
 
     return (
         gr.update(choices=model_list, value='', interactive=True),  # Model List

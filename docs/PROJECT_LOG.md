@@ -22,6 +22,23 @@
 
 ## Linha do Tempo
 
+### 2026-11-29 — Multi-version pages: "N versions" badge, "Also download" checklist, batch summary
+
+**Why:** Many creators publish several models or variants on one page (model 2674806: four poses × MOSS Image / Krea 2 / Klein 9B). Download only took the selected version (or the newest, in a batch), and nothing told the user there was more on the page. Telling iterations apart from variants by name was dropped: names follow no pattern. Everything just counts versions, and respects the active base-model filter as the dropdown already does.
+
+**What changed:**
+- **Card badge:** `N versions` (indigo, `.versions-badge`) when the page has more than one downloadable version inside the base filter. Browser grid only. The count runs on the list `model_list_html` has already trimmed by the early-access/paid hide settings. `model_list_html` gains `base_filter`, passed from `initial_model_page` / `next_model_page`. New setting `civitai_neo_show_versions_badge` (default on).
+- **Detail panel:** a `gr.CheckboxGroup` "Also download" under Model/Version/File. The dropdown still drives the whole panel; the checklist lists the page's other versions inside the base filter that are not shown, not installed and not gated (`build_version_checklist`). Its choices come from the dropdown's labels (`version_choices_state`), so no extra tree walk. It refreshes on model select, version select and after each finished download (`download_finish` returns the choices as a 7th output).
+- **Download button:** `download_with_extras` queues the shown version through `download_start` (file, filename and folder from the panel, unchanged), then the ticked extras through `selected_to_queue(extra_version_ids=…, extras_only=True, keep_installed=True)`.
+- **Extras are additions:** no retention, API filename, and `unique_download_filename` appends the version name (then `_2`, `_3`) when the name clashes with a queued item or a file on disk, so a same-named version never replaces another.
+- **Batch:** ticks are remembered per model (`gl.panel_extra_selections`). "Download all selected" queues them on top of the auto-resolved version, then forgets them. When the batch has more than one model, a summary lists models that still have free, uninstalled versions in the filter (`count_versions_left_behind`).
+
+**Files changed:** `scripts/civitai_api.py`, `scripts/civitai_download.py`, `scripts/civitai_gui.py`, `scripts/civitai_global.py`, `style.css`, `tests/test_multi_version.py`, `docs/PROJECT_LOG.md`.
+
+**Validation:** `tests/test_multi_version.py` 13 passed (counts, checklist, label→id mapping, left-behind, filename dedupe). Full suite: 554 passed. Dropdown callback returns 19 values for 19 outputs. WebUI smoke test pending — the Gradio wiring is not covered by tests.
+
+**Known limits:** Deleting a model from the panel refreshes the dropdown but not the checklist (until the next version/model select). Extras use the primary file and the batch folder rules (auto-organize or default subfolder), not the panel's folder box.
+
 ### 2026-11-29 — Free versions no longer blocked by early-access successors
 
 **What changed:** Downloading "Bikini MOSS" (version 3487714, free) of model 2674806 from the Browser failed with "is in Early Access", because the two newest versions of the model are in early access. Root cause: `download_start` (the single Browser download) called `create_model_item` without `version_id`. The pre-flight check in `download_file` then fell back to `modelVersions[0]`, which is the newest version, and applied that version's gate to the version actually selected. The batch path (`selected_to_queue`) already passed the id. Fixes: `download_start` now gets the id from the download URL with the new `_api.version_id_from_download_url()`. `download_file` uses the new `_api.find_queued_version()`, which tries the explicit id, then the id in the URL, then a version name matching exactly one version. If none matches it returns None, and the local pre-flight is skipped: CivitAI's redirect decides, and `get_download_link` already catches purchase pages. Side effect: single downloads now carry `version_id`, so the SHA-mismatch recheck in `download_file` also runs for them.
