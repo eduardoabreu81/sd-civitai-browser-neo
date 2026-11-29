@@ -40,14 +40,20 @@ class TestCountPageVersions(unittest.TestCase):
         cls.api = _load_civitai_api_with_stubs()
 
     def test_base_filter_splits_in_and_out(self):
-        self.assertEqual(self.api.count_page_versions(VERSIONS, MOSS), (4, 3))
+        self.assertEqual(self.api.count_page_versions(VERSIONS, MOSS), (2, 3))
+
+    def test_gated_versions_are_not_counted(self):
+        """Real page 2674806 under MOSS: one free + two early access must not read
+        as "3 versions" — the checklist could not offer the other two."""
+        page = [v for v in VERSIONS if v["baseModel"] == "MOSS Image" and v["name"] != "Doggystyle MOSS"]
+        self.assertEqual(self.api.count_page_versions(page, MOSS), (1, 0))
 
     def test_no_filter_counts_everything_with_files(self):
-        self.assertEqual(self.api.count_page_versions(VERSIONS), (7, 0))
-        self.assertEqual(self.api.count_page_versions(VERSIONS, []), (7, 0))
+        self.assertEqual(self.api.count_page_versions(VERSIONS), (5, 0))
+        self.assertEqual(self.api.count_page_versions(VERSIONS, []), (5, 0))
 
     def test_filter_is_case_insensitive_and_accepts_a_string(self):
-        self.assertEqual(self.api.count_page_versions(VERSIONS, " moss image "), (4, 3))
+        self.assertEqual(self.api.count_page_versions(VERSIONS, " moss image "), (2, 3))
 
     def test_empty_and_malformed(self):
         self.assertEqual(self.api.count_page_versions(None), (0, 0))

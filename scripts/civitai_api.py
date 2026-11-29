@@ -239,13 +239,17 @@ def version_matches_base_filter(version_data, base_filter):
 def count_page_versions(versions, base_filter=None):
     """Count a model page's downloadable versions as (in_filter, other_bases).
 
-    Only versions with files count. Callers pass the list already trimmed by the
-    early-access / paid hide settings (model_list_html does that in place). With
-    no base filter every version is `in_filter` and `other_bases` is 0.
+    Only versions that can actually be downloaded count: with files and not early
+    access / paid. Counting gated versions made the badge promise versions the
+    "Also download" checklist could not offer (model 2674806 under a MOSS filter:
+    badge "3 versions", checklist empty because the other two are early access).
+    With no base filter every version is `in_filter` and `other_bases` is 0.
     """
     in_filter = other = 0
     for version in versions or []:
         if not isinstance(version, dict) or not version.get('files'):
+            continue
+        if is_access_gated(version):
             continue
         if version_matches_base_filter(version, base_filter):
             in_filter += 1

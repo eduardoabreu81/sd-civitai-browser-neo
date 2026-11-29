@@ -37,6 +37,8 @@
 
 **Validation:** `tests/test_multi_version.py` 13 passed (counts, checklist, label→id mapping, left-behind, filename dedupe). Full suite: 554 passed. Dropdown callback returns 19 values for 19 outputs. WebUI smoke test pending — the Gradio wiring is not covered by tests.
 
+**Follow-up (same day):** the badge counted early-access/paid versions while the checklist cannot offer them, so model 2674806 under a MOSS filter showed "3 versions" with no checklist. `count_page_versions` now skips gated versions too.
+
 **Known limits:** Deleting a model from the panel refreshes the dropdown but not the checklist (until the next version/model select). Extras use the primary file and the batch folder rules (auto-organize or default subfolder), not the panel's folder box.
 
 ### 2026-11-29 — Free versions no longer blocked by early-access successors
