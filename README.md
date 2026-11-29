@@ -8,7 +8,7 @@
 
 [![Forge Neo](https://img.shields.io/badge/Forge-Neo-blue)](https://github.com/Haoming02/sd-webui-forge-classic/tree/neo)
 [![Gradio](https://img.shields.io/badge/Gradio-4.40.0-orange)](https://gradio.app/)
-[![Version](https://img.shields.io/badge/Version-1.0.3-brightgreen)](https://github.com/eduardoabreu81/sd-civitai-browser-neo/wiki/Changelog)
+[![Version](https://img.shields.io/badge/Version-1.1.0-brightgreen)](https://github.com/eduardoabreu81/sd-civitai-browser-neo/wiki/Changelog)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Wiki](https://img.shields.io/badge/📖-Wiki-blueviolet)](https://github.com/eduardoabreu81/sd-civitai-browser-neo/wiki)
 
@@ -35,54 +35,16 @@ Browse, download, and manage your model library directly inside Forge Neo — mu
 
 ## 🆕 What's New
 
-### v1.0.3 — Video Previews & Correct Early-Access Checks
+### v1.1.0 — Multi-Version Pages
 
-- **Free versions download even when newer ones are in early access** — on a model whose newest versions are still in early access, picking an older, free version no longer fails with "is in Early Access". The check now looks at the version you selected instead of the model's newest one.
-- **Video previews for clip-only models** — when a model version lists only videos on CivitAI (common for Wan, LTX and other video models), the first clip is saved as `<model>.preview.mp4` (or `.webm`) so Forge Neo shows it on the card. The clip is resized by CivitAI's CDN, so no local ffmpeg is needed, and it moves or renames along with the model.
+- **See when a page holds more than one version** — creators often publish several models or variants on one page (poses, faces, outfits, or one LoRA per base model). Cards now show an **N versions** badge when the page has more than one downloadable version inside your base-model filter (turn it off with **Show a "N versions" badge**).
+- **Pick exactly which versions to download** — the model panel lists every version of the page under **Versions to download**, with `[Installed]`, `(Early Access)` and `(Paid)` marked. **Download model** queues what you tick: the version shown in the panel as before, the others as additions that never replace anything you have. Ticking another version also brings the Download button back when the shown one is already installed.
+- **Bulk downloads follow your picks** — versions ticked in the panel are remembered per model, and **Download all selected** queues them instead of the automatic choice. When a batch leaves free versions behind, a summary lists those models.
+- **Same-named versions never overwrite each other** — when two versions of a model share a filename, the extra one is saved with the version name appended instead of replacing the first.
 
-### v1.0.2 — Safer Updates & Correct Install Paths
+The v1.0.x releases (early-access check per version, video previews, safer updates and more) are in the full changelog.
 
-- **Updates never delete another family's file** — on a model page that publishes versions for several base models (e.g. an Anima and a MOSS Image LoRA), downloading one no longer treats the other as its "old version" and removes it. An update that changes base model now keeps the old file next to the new one.
-- **Same-named sibling versions told apart** — when an author reuses one filename across versions (`ABG.safetensors` for MOSS Image, Krea 2 and SDXL), only the version you actually have shows as installed; the others keep their Download button.
-- **Local "Download selected version" uses your filename** — a name typed in the Local panel's filename box is now used for the download instead of the API filename.
-- **Aria2 stays off when you turn it off** — with **Download models using Aria2** turned off in the settings, the Aria2 RPC server is no longer started with the WebUI; downloads use the built-in downloader (thanks to [LastStardaughter](https://github.com/LastStardaughter)).
-- **LoCon, DoRA and odd version names saved correctly** — LoCon and DoRA now follow the LoRA default subfolder and LoRA category sorting, switching to another file no longer shows raw `{BASEMODEL}`/`{AUTHOR}` placeholders in the install path, and version names such as `v1.5?` no longer leave characters Windows rejects in the filename (thanks to [kumapo0313](https://github.com/kumapo0313)).
-- **Auto-organize survives a file switch** — with auto-organization on, picking another file of a model you have not installed keeps its base-model folder (e.g. `Lora/SDXL/`) instead of falling back to the type root.
-
-### v1.0.1 — Reliable Batch Downloads & Smarter LoraDex
-
-- **Complete multi-select batches** — **Download all selected** snapshots the live Browser selection at click time, preventing rapid checkbox changes from reaching Python as a partial list.
-- **Browser/Local isolation** — Browser selections, hidden state, installed/creator filters, and model resolution no longer leak through the Local Models dataset or grid.
-- **Clear queue accounting** — the terminal reports how many selected models were received, enqueued, already current, or skipped; already-installed current models are also explained in the queue UI.
-- **Official tags power LoraDex** — tags are captured automatically on every download, and **Fetch official tags** backfills them for models you already have, sharpening the category auto-suggestion.
-- **Custom LoRA categories** — type any category name instead of picking from a fixed list; your own folders, sidecars, and each model's tags all feed the suggestions.
-- **Bulk category review** — apply changes across every page at once, sort by "least confident first" to focus on the shakiest guesses, or select several rows and set them together.
-- **Unified LoRA filter** — selecting **LORA** also includes **LoCon/LyCORIS and DoRA** across Browser sources and the update grid. Local Models and LoraDex include all three types from every configured LoRA folder.
-- **Qwen 2.1 and MiniMax H3** — available in the Browser, Local Models, and LoraDex base-model filters, with distinct card badges and automatic organization into `Qwen 2.1/` and `MiniMax H3/` folders.
-- **FLUX 3 Klein, MOSS Image, Iris 3B and Krea 2 Turbo** — new base-model filters for models Forge Neo runs natively or through an extension. The filter list is now curated instead of mirroring every CivitAI base model.
-- **One folder per model generation** — Organize now sorts Flux into `Flux.1/`, `Flux.2/` and `Flux.3/` (previously a single `FLUX/`), and adds `MOSS Image/` and `Iris 3B/`. Card badges read **F1 / F2 / F3**, **Q21**, **MOSS**, **Iris**, and Krea 2 shows **Krea**.
-- **Right companion files for Flux.2 and FLUX 3** — the model panel now lists the FLUX.2 autoencoder and the matching Qwen text encoder for Flux.2 Klein 4B/9B and FLUX 3 Klein instead of the FLUX.1 files, and any precision you already have (bf16, int8, fp8) counts as installed. Flux.2 models from Hugging Face are detected as Flux.2 instead of FLUX.1.
-- **Delisted models recovered everywhere** — models CivitAI no longer serves are now filled in from CivArchive by **Update info & tags** and **Update previews** (new scan option), and shown in full in the card popup, **Send to Browser**, and the saved `.html` page, which replaces the dead CivitAI one.
-- **"Resolve issues" fixed** — CivArchive SHA256 lookups were being discarded, so delisted models were never actually recovered. Orphaned models now resolve through CivArchive and corrupted info through CivitAI by model version, and the returned model is checked against the sidecar before anything is written.
-- **Local base-model filter follows what you installed** — a listing that spans several base models (e.g. `[ANIMA & IL & ZIT]`) no longer shows up under every one of them; it is matched by the version you actually have.
-- **Pasted links always resolve** — a pasted URL ignores the search type and listing filters, and timeouts, HTTP 429 and 404 are now reported as such instead of "model not found".
-- Removed the CivitAI account status badge — it stopped working after an upstream API change and never came back.
-
-### v1.0.0 — First Stable Release
-
-The largest update since the Neo fork: the Browser is no longer hardwired to CivitAI, the Local Models tab was rebuilt from scratch, and a LoRA categorization system ships alongside it.
-
-- **Multi-Source Browser** — search through pluggable source adapters instead of CivitAI only: **CivArchive**, **ModelScope**, and **Arc en Ciel** join CivitAI in the source dropdown. *[→ Browser Sources](https://github.com/eduardoabreu81/sd-civitai-browser-neo/wiki/Feature-Browser-Sources)*
-- **Paste model URL** — paste a direct link from CivitAI, CivArchive, Hugging Face, ModelScope, or Arc en Ciel; the extension detects the provider and renders a card ready for download. Hugging Face direct file links, including subfolders, resolve to the exact file.
-- **Local Models rebuilt** — a self-contained tab with its own state, pagination, filters, and progress bar. **Update Models is merged into it**, so scanning, batch updating, renaming, and deleting live in one place. *[→ Local Models](https://github.com/eduardoabreu81/sd-civitai-browser-neo/wiki/Feature-Local-Models)*
-- **LoraDex** — a new sub-tab for LoRA categories: auto-suggestion from tags and description, manual override saved to the `.json` sidecar, category badges, and `Lora/<base>/<category>/` subfolders. *[→ LoraDex](https://github.com/eduardoabreu81/sd-civitai-browser-neo/wiki/Feature-LoraDex)*
-- **Native Extra Networks cards** — the txt2img/img2img checkpoint and LoRA cards now carry base-model badges, LoRA category, trigger words, and the real CivitAI name, read from local sidecars with no extra API calls. An opt-in theme restyles them to look like the CivitAI website. *[→ Native Cards](https://github.com/eduardoabreu81/sd-civitai-browser-neo/wiki/Feature-Native-Cards)*
-- **Paid and Early Access are told apart** — a timed window that expires into a free download gets an aqua **Early Access** badge; a permanent Buzz purchase gets a gold **Paid** badge, each with its own hide filter. *[→ Paid vs. Early Access](https://github.com/eduardoabreu81/sd-civitai-browser-neo/wiki/Feature-Paid-vs-Early-Access)*
-- **Metadata maintenance** — **Verify local metadata** checks that cached CivitAI IDs still resolve and that `.api_info.json` matches its file; **Resolve issues** recovers models delisted from CivitAI from CivArchive, and re-downloads mismatched info straight from CivitAI. *[→ Metadata Maintenance](https://github.com/eduardoabreu81/sd-civitai-browser-neo/wiki/Feature-Metadata-Maintenance)*
-- **GGUF support** — `.gguf` is a first-class checkpoint format: scanned by Local Models, recognized as installed, with sidecars, delete actions, and update checks working like `.safetensors`/`.ckpt`.
-- **Faster and steadier** — installed-version detection and bulk download no longer walk the model tree per card, previews can be saved as JPEG, Aria2 retries with backoff on HTTP 429, and freshly-published versions no longer show a false "Unable to load preview images" error.
-
-📖 **[Full changelog](https://github.com/eduardoabreu81/sd-civitai-browser-neo/wiki/Changelog)** — every release back to v0.1.0 · **[Roadmap](https://github.com/eduardoabreu81/sd-civitai-browser-neo/wiki/Roadmap)** — what's planned for v1.1.0
+📖 **[Full changelog](https://github.com/eduardoabreu81/sd-civitai-browser-neo/wiki/Changelog)** — every release back to v0.1.0 · **[Roadmap](https://github.com/eduardoabreu81/sd-civitai-browser-neo/wiki/Roadmap)** — what's planned for v1.2.0
 
 ---
 
@@ -129,6 +91,7 @@ The largest update since the Neo fork: the Browser is no longer hardwired to Civ
 *[Full details on the Wiki →](https://github.com/eduardoabreu81/sd-civitai-browser-neo/wiki/Feature-Downloads)*
 
 - Download any model, version, and file variant (`.safetensors`, `.ckpt`, `.gguf`, …)
+- Pages with several versions are flagged on the card, and you tick which ones to download ⭐
 - High-speed multi-connection downloads via Aria2, with 429 backoff and auto-reconnect — or turn Aria2 off to use the built-in downloader, and its server is not started at all
 - Queue that survives session disconnects, with one-click restore ⭐
 - Independent progress bars for the Browser and Local Models tabs ⭐
