@@ -8,7 +8,7 @@
 
 [![Forge Neo](https://img.shields.io/badge/Forge-Neo-blue)](https://github.com/Haoming02/sd-webui-forge-classic/tree/neo)
 [![Gradio](https://img.shields.io/badge/Gradio-4.40.0-orange)](https://gradio.app/)
-[![Version](https://img.shields.io/badge/Version-1.0.2-brightgreen)](https://github.com/eduardoabreu81/sd-civitai-browser-neo/wiki/Changelog)
+[![Version](https://img.shields.io/badge/Version-1.0.3-brightgreen)](https://github.com/eduardoabreu81/sd-civitai-browser-neo/wiki/Changelog)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Wiki](https://img.shields.io/badge/📖-Wiki-blueviolet)](https://github.com/eduardoabreu81/sd-civitai-browser-neo/wiki)
 
@@ -34,6 +34,11 @@ Browse, download, and manage your model library directly inside Forge Neo — mu
 ---
 
 ## 🆕 What's New
+
+### v1.0.3 — Video Previews & Correct Early-Access Checks
+
+- **Free versions download even when newer ones are in early access** — on a model whose newest versions are still in early access, picking an older, free version no longer fails with "is in Early Access". The check now looks at the version you selected instead of the model's newest one.
+- **Video previews for clip-only models** — when a model version lists only videos on CivitAI (common for Wan, LTX and other video models), the first clip is saved as `<model>.preview.mp4` (or `.webm`) so Forge Neo shows it on the card. The clip is resized by CivitAI's CDN, so no local ffmpeg is needed, and it moves or renames along with the model.
 
 ### v1.0.2 — Safer Updates & Correct Install Paths
 

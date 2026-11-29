@@ -1,6 +1,6 @@
 # PROJECT_LOG
 
-## Current Scope (v1.0.2)
+## Current Scope (v1.0.3)
 
 - **Extension para Forge Neo** — Browse, download e organize modelos do CivitAI diretamente no WebUI com suporte a Gradio 4+
 - **Auto-organização inteligente** — Modelos organizados por base model (SDXL/, Pony/, FLUX/, Wan/, etc.) com backup/rollback automático e suporte a subpastas por subtipo Wan (I2V/T2V/TI2V)
@@ -14,7 +14,7 @@
 
 **Stack:** Python 3.x + Gradio 4.40.0 + Forge Neo + Aria2 + JavaScript vanilla  
 **Features ativas:** Multi-Source Browser (CivitAI/CivArchive/ModelScope/Arc en Ciel + URL paste), Download Queue, Local Models (self-contained, paginated, Update Models merged in), LoraDex, Auto-Organization, Metadata Maintenance (Verify / Resolve issues / Mark for review), Native Extra Networks cards, Dashboard, Creator Management  
-**Status (main):** v1.0.2 — Safer Updates & Correct Install Paths. Retention keeps other baseModel families, same-named sibling versions are told apart by sidecar identity, and install paths stay right for LoCon/DoRA, odd version names and file switches under auto-organize (fixes partly contributed by LastStardaughter and kumapo0313).
+**Status (main):** v1.0.3 — Video Previews & Correct Early-Access Checks. The download pre-flight checks the selected version instead of `modelVersions[0]`, so free versions of models with early-access successors download again, and clip-only versions get a `.preview.mp4`/`.webm`.
 **Status (branch `revamp`):** promoted to `main` as v1.0.0. The branch is no longer a separate development line; its history is kept under "Linha do Tempo — Branch `revamp`".  
 **Twin project:** sd-civitai-browser-ex (Gradio 3, A1111/Forge Classic) — mudanças específicas do Neo não devem migrar automaticamente
 
