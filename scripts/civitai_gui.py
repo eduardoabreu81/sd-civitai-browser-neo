@@ -202,18 +202,22 @@ def txt2img_output(image_url):
 def get_base_models():
     # Curated on purpose: CivitAI lists base models Forge Neo cannot run, so
     # only models supported natively or through a Forge Neo extension belong
-    # here. Labels verified with CivitAI's /api/v1/enums on 2026-10-17; Iris 3B
-    # has no CivitAI label and is matched through Hugging Face and local files.
+    # here. Labels verified with CivitAI's /api/v1/enums on 2026-12-01. Some
+    # labels (Fibo 2.0, SDXL 0.9/LCM/Distilled, Wan Video) are retired
+    # from CivitAI's own filter but the API still accepts them and returns
+    # models. Iris 3B has no CivitAI label and is matched through Hugging Face,
+    # ModelScope and local files.
     # Keep this list in sync with get_model_categories() and BASE_MODEL_SHORT.
     return [
         'Anima',
         'Chroma',
         'Ernie',
+        'Fibo 2.0',
+        'Fibo 2.0 Turbo',
         'Flux.1 D',
         'Flux.1 Krea',
         'Flux.1 Kontext',
         'Flux.1 S',
-        'Flux.2 D',
         'Flux.2 Klein 4B',
         'Flux.2 Klein 4B-base',
         'Flux.2 Klein 9B',
@@ -229,9 +233,11 @@ def get_base_models():
         'LTXV 2.3',
         'LTXV 2.5',
         'Lumina',
+        'Ming Image Design 0.1',
+        'Ming Image Design Layer 0.1',
         'MiniMax H3',
+        'MiniMax H3 Image',
         'MOSS Image',
-        'MOSS Image Base',
         'NoobAI',
         'Other',
         'Pony',
@@ -248,14 +254,12 @@ def get_base_models():
         'SDXL Distilled',
         'SDXL Hyper',
         'SDXL Lightning',
-        'SDXL Turbo',
         'Wan Video',
         'Wan Video 1.3B t2v',
         'Wan Video 14B i2v 480p',
         'Wan Video 14B i2v 720p',
         'Wan Video 14B t2v',
         'Wan Video 2.2 I2V-A14B',
-        'Wan Video 2.2 TI2V-5B',
         'Wan Video 2.2 T2V-A14B',
         'Wan Video 2.5 I2V',
         'Wan Video 2.5 T2V',
@@ -3011,7 +3015,7 @@ def on_ui_settings():
             component_args=lambda: {'lines': 8, 'placeholder': 'Leave empty to use default categories\n\nExample:\n{\n  "SD": ["SD 1", "SD1", "SD 2", "SD2"],\n  "SDXL": ["SDXL"],\n  "Pony": ["PONY"],\n  "FLUX": ["FLUX"]\n}'},
             section=organization,
             category_id=cat_id
-        ).info('Advanced: Customize folder names and detection patterns. Leave empty for defaults (SD, SDXL, Pony, Illustrious, NoobAI, Flux.1, Flux.2, Flux.3, Krea, Wan, LTX, LTX 2, Qwen, Qwen 2.1, MiniMax H3, MOSS Image, Iris 3B, Z-Image, Ernie, Lumina, Anima, Chroma)')
+        ).info('Advanced: Customize folder names and detection patterns. Leave empty for defaults (SD, SDXL, Pony, Illustrious, NoobAI, Flux.1, Flux.2, Flux.3, Krea, Wan, LTX, LTX 2, Qwen, Qwen 2.1, MiniMax H3, Ming Image, MOSS Image, Iris 3B, Z-Image, Ernie, Fibo, Lumina, Anima, Chroma)')
     )
 
 script_callbacks.on_ui_tabs(on_ui_tabs)

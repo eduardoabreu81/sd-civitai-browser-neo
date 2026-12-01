@@ -22,6 +22,20 @@
 
 ## Linha do Tempo
 
+### 2026-12-01 — Base-model dropdown re-synced with CivitAI and the Forge Neo extensions
+
+**Why:** The curated list (`get_base_models()`) was last checked on 2026-10-17. CivitAI's `/api/v1/enums` now has 83 active labels (plus 40 retired ones), and new Forge Neo extensions cover more architectures. Support was checked against the Forge Neo README (SD2 and SD3 are removed upstream; Ernie-Image is native) and the extensions in eduardoabreu81's repositories (fibo2, flux3-image, minimax-h3, ming-image, moss-image, iris-3b, ltx-video, qwen2.1).
+
+**What changed:**
+- **Added:** `MiniMax H3 Image` (minimax-h3-forge-neo v0.9.0), `Fibo 2.0` / `Fibo 2.0 Turbo` (fibo2-forge-neo; retired from CivitAI's own filter, but the API still returns models), `Ming Image Design 0.1` / `Ming Image Design Layer 0.1` (ming-image-forge-neo).
+- **Removed:** `SDXL Turbo` (retired, the API returns 0), `MOSS Image Base` (CivitAI folded it into `MOSS Image`; HF/ModelScope now label the MOSS-Image-Base repo `MOSS Image`), `Flux.2 D` (Forge Neo runs Flux.2 Klein only, not Dev) and `Wan Video 2.2 TI2V-5B` (Forge Neo runs Wan 2.2 14B only). Their badges and organization folders stay, so files already on disk keep working.
+- **Kept out on purpose:** `Flux.3` (plain; CivitAI's "Flux 3" checkpoint has no files, only Klein runs through flux3-image-forge-neo), SD 2.x / SD 3.x (removed from Forge Neo).
+- New organization folders `Fibo` and `Ming Image`; badges `Fibo`, `Ming`, `H3` for H3 Image. HF/ModelScope hints for H3 Image (ahead of the H3 video hints), Fibo 2.0 and Ming (versioned or owner-anchored, since a bare `ming-image` also matches `gaming-image`).
+
+**Files changed:** `scripts/civitai_gui.py`, `scripts/civitai_api.py`, `scripts/civitai_file_manage.py`, `scripts/browser_sources/huggingface.py`, `scripts/browser_sources/modelscope.py`, `tests/test_new_base_models.py`, `docs/PROJECT_LOG.md`.
+
+**Validation:** `tests/test_new_base_models.py` 10 passed. Full suite: 67 failures, the same set as before the change (pre-existing). WebUI smoke test pending.
+
 ### 2026-11-29 — Multi-version pages: "N versions" badge, "Also download" checklist, batch summary
 
 **Why:** Many creators publish several models or variants on one page (model 2674806: four poses × MOSS Image / Krea 2 / Klein 9B). Download only took the selected version (or the newest, in a batch), and nothing told the user there was more on the page. Telling iterations apart from variants by name was dropped: names follow no pattern. Everything just counts versions, and respects the active base-model filter as the dropdown already does.

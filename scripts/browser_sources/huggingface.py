@@ -66,8 +66,19 @@ class HuggingFaceSource(BrowserSource):
     BASE_MODEL_HINTS = {
         "qwen-image-2.1": "Qwen 2.1",
         "qwen 2.1": "Qwen 2.1",
+        # H3 Image comes before the H3 video hints.
+        "minimax-h3-image": "MiniMax H3 Image",
+        "minimax h3 image": "MiniMax H3 Image",
         "minimax-h3": "MiniMax H3",
         "minimax h3": "MiniMax H3",
+        "fibo-2.0-edit-turbo": "Fibo 2.0 Turbo",
+        "fibo-2.0-turbo": "Fibo 2.0 Turbo",
+        "fibo-2.0": "Fibo 2.0",
+        "ming-image-0.1-design-layer": "Ming Image Design Layer 0.1",
+        # Versioned or owner-anchored: a bare "ming-image" also matches "gaming-image".
+        "ming-image-0.2-design": "Ming Image Design 0.1",
+        "ming-image-0.1-design": "Ming Image Design 0.1",
+        "inclusionai/ming-image": "Ming Image Design 0.1",
         # Versioned families come before the generic "flux"/"ltx" hints.
         "flux-3-image-klein-base": "Flux.3 Klein-base",
         "flux-3-image-klein": "Flux.3 Klein",
@@ -88,7 +99,8 @@ class HuggingFaceSource(BrowserSource):
         "flux.2-dev": "Flux.2 D",
         "flux2-dev": "Flux.2 D",
         "flux.2 d": "Flux.2 D",
-        "moss-image-base": "MOSS Image Base",
+        # CivitAI folded MOSS Image Base into MOSS Image.
+        "moss-image-base": "MOSS Image",
         "moss-image": "MOSS Image",
         "iris-3b": "Iris 3B",
         "krea-2-turbo": "Krea 2 Turbo",

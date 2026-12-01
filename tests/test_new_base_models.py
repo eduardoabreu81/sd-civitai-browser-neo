@@ -12,14 +12,20 @@ from test_civarchive_recovered_html import _RecoveredTestCase
 
 
 # Base models Forge Neo runs through its own extensions or natively.
-NEW_BASES = ('Qwen 2.1', 'MiniMax H3', 'Flux.3 Klein', 'Flux.3 Klein-base',
-             'MOSS Image', 'MOSS Image Base', 'Iris 3B', 'Krea 2 Turbo',
-             'LTXV2', 'LTXV 2.3', 'LTXV 2.5')
+NEW_BASES = ('Qwen 2.1', 'MiniMax H3', 'MiniMax H3 Image', 'Flux.3 Klein',
+             'Flux.3 Klein-base', 'MOSS Image', 'Iris 3B', 'Krea 2 Turbo',
+             'LTXV2', 'LTXV 2.3', 'LTXV 2.5', 'Fibo 2.0', 'Fibo 2.0 Turbo',
+             'Ming Image Design 0.1', 'Ming Image Design Layer 0.1')
 
 # Hub repository → canonical base name, shared by Hugging Face and ModelScope.
 REPOSITORIES = (
     ('Qwen/Qwen-Image-2.1', 'Qwen 2.1'),
     ('MiniMaxAI/MiniMax-H3', 'MiniMax H3'),
+    ('MiniMaxAI/MiniMax-H3-Image', 'MiniMax H3 Image'),
+    ('briaai/Fibo-2.0-dev', 'Fibo 2.0'),
+    ('briaai/Fibo-2.0-Edit-Turbo', 'Fibo 2.0 Turbo'),
+    ('inclusionAI/Ming-Image-0.2-Design', 'Ming Image Design 0.1'),
+    ('inclusionAI/Ming-Image-0.1-Design-Layer', 'Ming Image Design Layer 0.1'),
     ('black-forest-labs/FLUX.2-klein-4B', 'Flux.2 Klein 4B'),
     ('black-forest-labs/FLUX.2-klein-base-4B', 'Flux.2 Klein 4B-base'),
     ('black-forest-labs/FLUX.2-klein-9B', 'Flux.2 Klein 9B'),
@@ -28,7 +34,8 @@ REPOSITORIES = (
     ('black-forest-labs/flux-3-image-klein', 'Flux.3 Klein'),
     ('black-forest-labs/flux-3-image-klein-base', 'Flux.3 Klein-base'),
     ('OpenMOSS-Team/MOSS-Image-SFT', 'MOSS Image'),
-    ('OpenMOSS-Team/MOSS-Image-Base', 'MOSS Image Base'),
+    # CivitAI folded MOSS Image Base into MOSS Image.
+    ('OpenMOSS-Team/MOSS-Image-Base', 'MOSS Image'),
     ('speridlabs/iris-3b', 'Iris 3B'),
     ('krea/Krea-2-Turbo', 'Krea 2 Turbo'),
     ('Lightricks/LTX-2', 'LTXV2'),
@@ -56,8 +63,12 @@ class TestNewBaseModels(_RecoveredTestCase):
         for base in NEW_BASES + ('Qwen', 'Krea 2', 'LTXV'):
             with self.subTest(base=base):
                 self.assertIn(base, choices)
-        # CivitAI models Forge Neo cannot run stay out of the filters.
-        for base in ('Ideogram 4.0', 'Boogu', 'HiDream', 'Flux.3'):
+        # CivitAI models Forge Neo cannot run (SD2/SD3 were removed upstream,
+        # Flux.2 runs only as Klein, Wan 2.2 only as 14B, Flux.3 is API-only)
+        # and labels CivitAI dropped stay out of the filters.
+        for base in ('Ideogram 4.0', 'Boogu', 'HiDream', 'Flux.3', 'SD 2.1',
+                     'SD 3.5', 'SDXL Turbo', 'MOSS Image Base', 'Flux.2 D',
+                     'Wan Video 2.2 TI2V-5B'):
             with self.subTest(base=base):
                 self.assertNotIn(base, choices)
         self.assertEqual(len(choices), len(set(choices)))
@@ -66,6 +77,10 @@ class TestNewBaseModels(_RecoveredTestCase):
         for base, badge in (('Qwen', 'Qwen'), ('Qwen 2.1', 'Q21'),
                             ('Qwen 2.1 variant', 'Q21'),
                             ('MiniMax H3', 'H3'), ('minimax h3 turbo', 'H3'),
+                            ('MiniMax H3 Image', 'H3'),
+                            ('Fibo 2.0', 'Fibo'), ('Fibo 2.0 Turbo', 'Fibo'),
+                            ('Ming Image Design 0.1', 'Ming'),
+                            ('Ming Image Design Layer 0.1', 'Ming'),
                             ('Flux.1 D', 'F1'), ('Flux.1 Krea', 'F1'), ('FLUX.1', 'F1'),
                             ('Flux.2 Klein 4B', 'F2'), ('Flux.2 Future', 'F2'),
                             ('Flux.3 Klein', 'F3'), ('Flux.3 Klein-base', 'F3'),
@@ -82,6 +97,10 @@ class TestNewBaseModels(_RecoveredTestCase):
         with patch.object(self.fm.opts, 'civitai_neo_model_categories', None, create=True):
             for base, folder in (('Qwen', 'Qwen'), ('Qwen 2.1', 'Qwen 2.1'),
                                  ('MiniMax H3', 'MiniMax H3'),
+                                 ('MiniMax H3 Image', 'MiniMax H3'),
+                                 ('Fibo 2.0', 'Fibo'), ('Fibo 2.0 Turbo', 'Fibo'),
+                                 ('Ming Image Design 0.1', 'Ming Image'),
+                                 ('Ming Image Design Layer 0.1', 'Ming Image'),
                                  ('Flux.1 D', 'Flux.1'), ('Flux.1 Krea', 'Flux.1'),
                                  ('FLUX.1', 'Flux.1'), ('Flux', 'Flux.1'),
                                  ('Flux.2 Klein 9B-base', 'Flux.2'),
@@ -177,10 +196,10 @@ class TestNewBaseModels(_RecoveredTestCase):
         self.assertEqual(banner, '')
 
     def test_loradex_does_not_mix_model_versions(self):
-        bases = ('Qwen', 'Qwen 2.1', 'MiniMax H3', 'Flux.2 Klein 4B', 'Flux.3 Klein',
+        bases = ('Qwen', 'Qwen 2.1', 'MiniMax H3', 'MiniMax H3 Image', 'Flux.2 Klein 4B', 'Flux.3 Klein',
                  'Krea 2', 'Krea 2 Turbo', 'LTXV', 'LTXV 2.5', 'MOSS Image', 'Iris 3B')
         rows = [{'name': base, 'base_model': base} for base in bases]
-        for base in ('Qwen 2.1', 'MiniMax H3', 'Flux.3 Klein', 'Krea 2 Turbo',
+        for base in ('Qwen 2.1', 'MiniMax H3', 'MiniMax H3 Image', 'Flux.3 Klein', 'Krea 2 Turbo',
                      'LTXV 2.5', 'MOSS Image', 'Iris 3B'):
             with self.subTest(base=base):
                 selected = self.fm._filter_lora_dex_data(rows, [base], 'All', False, '')
