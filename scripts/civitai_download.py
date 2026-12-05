@@ -964,7 +964,7 @@ def _resolve_auto_organize_path(model_id, install_path):
     # Determine which content-type root we are under
     root_folder = None
     content_type = None
-    for ct in ['Checkpoint', 'LORA', 'TextualInversion', 'Poses', 'Controlnet', 'VAE', 'Wildcards', 'AestheticGradient', 'MotionModule', 'Workflows', 'Upscaler', 'Detection', 'Other']:
+    for ct in ['Checkpoint', 'LORA', 'TextualInversion', 'Poses', 'Controlnet', 'VAE', 'TextEncoder', 'CLIPVision', 'Wildcards', 'AestheticGradient', 'MotionModule', 'Upscaler', 'Detection', 'Other']:
         folder = _api.contenttype_folder(ct)
         if folder and os.path.normpath(install_path).lower() == os.path.normpath(folder).lower():
             root_folder = folder
@@ -1917,7 +1917,7 @@ def download_create_thread(download_finish, queue_trigger, progress=gr_progress_
                 info_to_json(path_to_new_file, item['model_id'], item['model_sha256'], unpackList,
                              model_json=item.get('model_json'))
 
-                if _item_content_type == 'Checkpoint' and os.path.exists(path_to_new_file):
+                if _api.folder_content_type(_item_content_type) == 'Checkpoint' and os.path.exists(path_to_new_file):
                     sidecar_path = os.path.splitext(path_to_new_file)[0] + '.json'
                     sidecar_data = _api.safe_json_load(sidecar_path) if os.path.exists(sidecar_path) else {}
                     sidecar_data = sidecar_data if isinstance(sidecar_data, dict) else {}

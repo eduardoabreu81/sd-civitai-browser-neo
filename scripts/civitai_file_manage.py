@@ -602,8 +602,11 @@ def _get_all_model_folders():
     Forge Neo's --ckpt-dirs / --lora-dirs / --vae-dirs are walked too; resolving
     only the download destination would hide everything stored in the others.
     """
-    content_types = ['Checkpoint', 'LORA', 'LoCon', 'DoRA', 'VAE', 'Controlnet', 'Poses',
-                     'TextualInversion', 'Upscaler', 'MotionModule', 'Workflows', 'Detection', 'Other', 'Wildcards']
+    # UNet / CLIP / LLM / VisionLanguage resolve to the Checkpoint and TextEncoder
+    # folders (CONTENT_TYPE_FOLDER_ALIASES), so walking those covers them.
+    content_types = ['Checkpoint', 'LORA', 'LoCon', 'DoRA', 'VAE', 'TextEncoder', 'CLIPVision',
+                     'Controlnet', 'Poses', 'TextualInversion', 'Upscaler', 'MotionModule',
+                     'Detection', 'Other', 'Wildcards']
 
     folders_to_check = []
     for content_type in content_types:
@@ -1461,9 +1464,11 @@ def _detect_content_type_from_path(file_path):
         if folder and file_path.startswith(str(folder)):
             return 'Upscaler'
 
+    # Prefix match: CLIPVision (models/ControlNetPreprocessor/clip_vision) must be
+    # tested before Controlnet (models/ControlNet), which is a string prefix of it.
     content_types = [
-        'Checkpoint', 'TextualInversion', 'LORA', 'Poses', 'Controlnet', 'Detection',
-        'VAE', 'Wildcards', 'AestheticGradient', 'MotionModule', 'Workflows', 'Other'
+        'Checkpoint', 'TextualInversion', 'LORA', 'Poses', 'CLIPVision', 'Controlnet', 'Detection',
+        'VAE', 'TextEncoder', 'Wildcards', 'AestheticGradient', 'MotionModule', 'Other'
     ]
     for content_type in content_types:
         folder = _api.contenttype_folder(content_type)
@@ -3270,14 +3275,23 @@ def collect_update_items(outdated_set, api_response, file_paths):
     items.sort(key=_mtime_key)
     return items
 
-def get_content_choices(scan_choices=False):
+def get_content_choices(scan_choices=False, folders_only=False):
+    """CivitAI content types offered in the UI.
+
+    folders_only drops the types that live in another type's folder (UNet, CLIP, LLM,
+    VisionLanguage — see _api.CONTENT_TYPE_FOLDER_ALIASES): on disk they cannot be
+    told apart from Checkpoint / TextEncoder, so local views offer only the folder
+    type. scan_choices implies folders_only and prepends 'All'.
+    """
     content_list = [
-        'Checkpoint', 'TextualInversion', 'LORA', 'Poses', 'Controlnet', 'Detection',
-        'VAE', 'Upscaler', 'Wildcards', 'AestheticGradient', 'MotionModule', 'Workflows', 'Other'
+        'Checkpoint', 'UNet', 'TextualInversion', 'LORA', 'VAE', 'TextEncoder', 'CLIP',
+        'LLM', 'VisionLanguage', 'CLIPVision', 'Poses', 'Controlnet', 'Detection',
+        'Upscaler', 'Wildcards', 'AestheticGradient', 'MotionModule', 'Other'
     ]
+    if scan_choices or folders_only:
+        content_list = [ct for ct in content_list if ct not in _api.CONTENT_TYPE_FOLDER_ALIASES]
     if scan_choices:
         content_list.insert(0, 'All')
-        return content_list
     return content_list
 
 def get_save_path_and_name(install_path, file_name, api_response, sub_folder=None):
@@ -5846,9 +5860,6 @@ def generate_dashboard_statistics(selected_types, hide_empty_categories=True, de
         elif content_type == 'Wildcards':
             folder = _api.contenttype_folder('Wildcards')
             wildcard_extensions = ('.txt', '.yaml', '.yml')
-        elif content_type == 'Workflows':
-            folder = _api.contenttype_folder('Workflows')
-            wildcard_extensions = ('.json', '.workflow')
         else:
             folder = _api.contenttype_folder(content_type)
             wildcard_extensions = MODEL_EXTENSIONS
@@ -5961,7 +5972,7 @@ def generate_dashboard_statistics(selected_types, hide_empty_categories=True, de
             category = content_type
             for root, dirs, files in os.walk(folder_str):
                 for file in files:
-                    if file.endswith(wildcard_extensions if content_type in ['Wildcards', 'Workflows'] else MODEL_EXTENSIONS):
+                    if file.endswith(wildcard_extensions if content_type == 'Wildcards' else MODEL_EXTENSIONS):
                         file_path = os.path.join(root, file)
                         try:
                             file_size = os.path.getsize(file_path)
@@ -5970,7 +5981,7 @@ def generate_dashboard_statistics(selected_types, hide_empty_categories=True, de
                             total_files += 1
                             total_size += file_size
                             per_file_records.append({'name': file, 'path': file_path, 'size': file_size, 'category': category})
-                            if detect_orphans and content_type not in ('Wildcards', 'Workflows'):
+                            if detect_orphans and content_type != 'Wildcards':
                                 _js = os.path.splitext(file_path)[0] + '.json'
                                 if not os.path.exists(_js):
                                     orphans_no_json.append({'name': file, 'path': file_path, 'size': file_size})

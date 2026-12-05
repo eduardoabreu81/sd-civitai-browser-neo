@@ -22,6 +22,21 @@
 
 ## Linha do Tempo
 
+### 2026-12-05 — Content types re-synced with CivitAI (UNet, Text Encoder, CLIP, LLM, Vision LM, CLIP Vision; Workflows removed)
+
+**Why:** The base-model list was refreshed on 2026-12-01 but the content-type list had not changed in a long time. CivitAI's `/api/v1/models` now accepts 23 types; 7 were missing here. Uploads for the newer architectures (MiniMax H3 / Krea 2 / MOSS UNets, Qwen3 text encoders for Z-Image, Qwen-VL) could not be filtered and had no download folder.
+
+**What changed:**
+- **Added:** `UNet`, `TextEncoder`, `CLIP`, `LLM`, `VisionLanguage`, `CLIPVision` in the Browser content-type filter.
+- **Folders (checked against the local Forge Neo install):** `TextEncoder` → `models/text_encoder` + `--text-encoder-dirs` (Neo has only the plural flag), `CLIPVision` → `<--controlnet-preprocessor-models-dir>/clip_vision` (where the built-in IP-Adapter loads image encoders). New `CONTENT_TYPE_FOLDER_ALIASES` + `folder_content_type()` in `civitai_api.py`: `UNet` → Checkpoint folder, `CLIP`/`LLM`/`VisionLanguage` → TextEncoder folder; they share destination, extra dirs and default-subfolder setting (like LoCon/DoRA with LORA). The post-download checkpoint SHA256 sync also runs for UNet.
+- Local tab, Organization scan and Dashboard list only the folder types (`get_content_choices(folders_only=True)` / `scan_choices=True`): aliased types cannot be told apart on disk and would count the same files twice. TextEncoder / CLIPVision added to Dashboard, model-folder walk, path → type detection (CLIPVision tested before Controlnet: `models/ControlNet` is a string prefix of `models/ControlNetPreprocessor`), auto-organize root detection, and Settings default subfolders.
+- Display names `Text Encoder`, `Vision LM`, `CLIP Vision`; update-card short labels UNET/TE/CLIP/LLM/VLM/CLIPV.
+- **Removed / hidden:** `Workflows` (the existing type; on CivitAI it is almost all ComfyUI workflows), `ComfyWorkflows` and `Hypernetwork`; Forge Neo can use none of them. New `HIDDEN_CONTENT_TYPES` in `civitai_api.py`: `model_list_html` drops these items from the grid, because an unfiltered search sends no `types` param and CivitAI returns every type. `Workflows` is gone from the filter, Dashboard (and its `.json`/`.workflow` scan branch), model-folder walk, path detection, auto-organize roots and Settings default subfolders. Its `contenttype_folder` entry (`models/Workflows`) and display name stay, so legacy sidecars never resolve to `None`. A saved Browser default that still holds a removed type is filtered on load (Gradio 4 rejects values outside `choices`).
+
+**Files changed:** `scripts/civitai_api.py`, `scripts/civitai_file_manage.py`, `scripts/civitai_download.py`, `scripts/civitai_gui.py`, `tests/test_new_content_types.py`, `docs/PROJECT_LOG.md`.
+
+**Validation:** `tests/test_new_content_types.py` 8 passed; full suite 564 passed. WebUI smoke test pending.
+
 ### 2026-12-01 — Base-model dropdown re-synced with CivitAI and the Forge Neo extensions
 
 **Why:** The curated list (`get_base_models()`) was last checked on 2026-10-17. CivitAI's `/api/v1/enums` now has 83 active labels (plus 40 retired ones), and new Forge Neo extensions cover more architectures. Support was checked against the Forge Neo README (SD2 and SD3 are removed upstream; Ernie-Image is native) and the extensions in eduardoabreu81's repositories (fibo2, flux3-image, minimax-h3, ming-image, moss-image, iris-3b, ltx-video, qwen2.1).

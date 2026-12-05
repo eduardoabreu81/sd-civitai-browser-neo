@@ -304,14 +304,18 @@ def on_ui_tabs():
 
     content_choices = _file.get_content_choices()
     scan_choices = _file.get_content_choices(scan_choices=True)
+    local_content_choices = _file.get_content_choices(folders_only=True)
     
     # Local Models tab should only scan Checkpoint and LORA folders
     local_scan_choices = ['Checkpoint', 'LORA']
     
     # Dashboard can scan all model types
-    dashboard_scan_choices = ['Checkpoint', 'LORA', 'TextualInversion', 'VAE', 'Controlnet', 
+    # UNet / CLIP / LLM / VisionLanguage share the Checkpoint and TextEncoder folders,
+    # so listing them here would count the same files twice.
+    dashboard_scan_choices = ['Checkpoint', 'LORA', 'TextualInversion', 'VAE', 'TextEncoder',
+                              'CLIPVision', 'Controlnet',
                               'Upscaler', 'MotionModule', 'AestheticGradient', 'Poses', 
-                              'Detection', 'Wildcards', 'Workflows', 'Other']
+                              'Detection', 'Wildcards', 'Other']
     dashboard_scan_choices_with_all = ['All'] + dashboard_scan_choices
 
     with gr.Blocks() as civitai_interface:
@@ -344,7 +348,12 @@ def on_ui_tabs():
                     with gr.Row():
                         use_search_term = gr.Radio(label='Search type:', choices=['Model name', 'User name', 'Tag', 'SHA256', 'URL'], value=_browser_defaults.get('search_type', 'Model name'), elem_id='searchType')
                     with gr.Row():
-                        content_type = gr.Dropdown(label='Content type:', choices=content_choices, value=_browser_defaults.get('content_type', None), type='value', multiselect=True, elem_id='centerText')
+                        # A saved default may hold a type no longer offered (e.g. 'Workflows').
+                        _saved_types = _browser_defaults.get('content_type') or []
+                        if isinstance(_saved_types, str):
+                            _saved_types = [_saved_types]
+                        _saved_types = [t for t in _saved_types if t in content_choices] or None
+                        content_type = gr.Dropdown(label='Content type:', choices=content_choices, value=_saved_types, type='value', multiselect=True, elem_id='centerText')
                     with gr.Row():
                         base_filter = gr.Dropdown(label='Base model:', multiselect=True, choices=get_base_models(), value=_browser_defaults.get('base_model', None), type='value', elem_id='centerText')
                     with gr.Row():
@@ -491,7 +500,7 @@ def on_ui_tabs():
 
                     # ── Filters + load (mirrors the Browser tab; filters what we touch) ──
                     with gr.Row(elem_id='localSearchRow'):
-                        local_content_type = gr.Dropdown(label='Content type:', choices=content_choices, value=['Checkpoint', 'LORA'], type='value', multiselect=True, elem_id='localContentType')
+                        local_content_type = gr.Dropdown(label='Content type:', choices=local_content_choices, value=['Checkpoint', 'LORA'], type='value', multiselect=True, elem_id='localContentType')
                         local_base_filter = gr.Dropdown(label='Base model:', choices=get_base_models(), value=None, type='value', multiselect=True, elem_id='localBaseFilter')
                         local_sort = gr.Dropdown(label='Sort by:', choices=['Name (A-Z)', 'Name (Z-A)', 'Recently downloaded', 'Oldest downloaded'], value='Name (A-Z)', type='value', elem_id='localSortBy')
                         local_page_size = gr.Dropdown(label='Per page:', choices=['25', '50', '100'], value='50', type='value', min_width=90, elem_id='localPerPage')
@@ -2876,9 +2885,10 @@ def on_ui_settings():
         ('Upscaler', 'BSRGAN'),
         ('Upscaler', 'ESRGAN'),
         'VAE',
+        'TextEncoder',
+        'CLIPVision',
         'AestheticGradient',
         'Wildcards',
-        'Workflows',
         'Other'
     ]
 

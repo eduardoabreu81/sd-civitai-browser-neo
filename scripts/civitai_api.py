@@ -107,7 +107,10 @@ MODEL_TYPE_DISPLAY_NAMES = {
     'AestheticGradient': 'Aesthetic',
     'MotionModule': 'Motion',
     'Workflows': 'Workflow',
-    'Wildcards': 'Wildcard'
+    'Wildcards': 'Wildcard',
+    'TextEncoder': 'Text Encoder',
+    'VisionLanguage': 'Vision LM',
+    'CLIPVision': 'CLIP Vision'
 }
 
 def get_display_type(type_name):
@@ -672,6 +675,31 @@ def safe_json_save(file_path, data):
         return False
 
 
+# CivitAI content types that Forge Neo loads from another type's folder. They share
+# that type's destination, extra directories and default-subfolder setting, the way
+# LoCon/DoRA share LORA's. UNet files are diffusion-only checkpoints (Forge Neo picks
+# them in the checkpoint dropdown); CLIP, LLM and VisionLanguage uploads are text
+# encoders (Qwen3 for Z-Image, Qwen-VL, CLIP-L/G) picked in the VAE / Text Encoder menu.
+CONTENT_TYPE_FOLDER_ALIASES = {
+    'UNet': 'Checkpoint',
+    'CLIP': 'TextEncoder',
+    'LLM': 'TextEncoder',
+    'VisionLanguage': 'TextEncoder',
+}
+
+
+# CivitAI content types Forge Neo cannot use: ComfyUI workflows (Workflows,
+# ComfyWorkflows) and hypernetworks (no loader in Forge Neo). They are not offered
+# in the content-type filter, and model_list_html drops them from the grid because
+# an unfiltered search (no `types` param) returns every type.
+HIDDEN_CONTENT_TYPES = frozenset({'Workflows', 'ComfyWorkflows', 'Hypernetwork'})
+
+
+def folder_content_type(content_type):
+    """The content type whose folder and settings a given type uses."""
+    return CONTENT_TYPE_FOLDER_ALIASES.get(content_type, content_type)
+
+
 def contenttype_folder(content_type, desc=None, custom_folder=None):
     """
     Returns the appropriate folder path for a given content type.
@@ -682,6 +710,7 @@ def contenttype_folder(content_type, desc=None, custom_folder=None):
     Returns:
         Path: The resolved folder path for the content type, or None if not found.
     """
+    content_type = folder_content_type(content_type)                            # UNet -> Checkpoint, LLM -> TextEncoder, ...
     desc_upper  = (desc or 'PLACEHOLDER').upper()                               # Uppercase description for type checks
     main_models = Path(custom_folder) if custom_folder else Path(models_path)   # Main models folder path
     main_data   = Path(custom_folder) if custom_folder else Path(data_path)     # Main data folder path (WebUI root)
@@ -711,6 +740,10 @@ def contenttype_folder(content_type, desc=None, custom_folder=None):
         'LoCon': lambda: resolve_path('lora_dirs', resolve_path('lora_dir', main_models / 'Lora')), # 💩
         'DoRA': lambda: resolve_path('lora_dirs', resolve_path('lora_dir', main_models / 'Lora')),  # 💩
         'VAE': lambda: resolve_path('vae_dirs', resolve_path('vae_dir', main_models / 'VAE')),
+        # Forge Neo only has the plural --text-encoder-dirs flag (no singular form).
+        'TextEncoder': lambda: resolve_path('text_encoder_dirs', main_models / 'text_encoder'),
+        # Built-in IP-Adapter loads its image encoders from <preprocessor dir>/clip_vision.
+        'CLIPVision': lambda: resolve_path('controlnet_preprocessor_models_dir', main_models / 'ControlNetPreprocessor') / 'clip_vision',
         'Controlnet': lambda: resolve_path('controlnet_dir', main_models / 'ControlNet'),
         'Poses': lambda: main_models / 'Poses',
         'MotionModule': lambda: ext_dir / 'sd-webui-animatediff' / 'model',
@@ -790,6 +823,7 @@ _MULTI_DIR_CONTENT_TYPES = {
     'LoCon':      ('lora_dir', 'lora_dirs'),
     'DoRA':       ('lora_dir', 'lora_dirs'),
     'VAE':        ('vae_dir', 'vae_dirs'),
+    'TextEncoder': (None, 'text_encoder_dirs'),
 }
 
 
@@ -821,7 +855,7 @@ def contenttype_folders(content_type, desc=None, custom_folder=None):
     if custom_folder:
         return folders
 
-    single_attr, plural_attr = _MULTI_DIR_CONTENT_TYPES.get(content_type, (None, None))
+    single_attr, plural_attr = _MULTI_DIR_CONTENT_TYPES.get(folder_content_type(content_type), (None, None))
     if single_attr:
         _add(getattr(cmd_opts, single_attr, None))
     if plural_attr:
@@ -848,6 +882,8 @@ def update_mode_page_html(content_type_filter, base_filter, tile_count, current_
             'Checkpoint': 'CKPT', 'LORA': 'LORA', 'LoCon': 'LORA', 'DoRA': 'LORA',
             'TextualInversion': 'TI', 'Controlnet': 'CTRL', 'VAE': 'VAE',
             'Upscaler': 'UPSCL', 'Wildcards': 'WILD', 'Workflows': 'WFLOW',
+            'UNet': 'UNET', 'TextEncoder': 'TE', 'CLIP': 'CLIP', 'LLM': 'LLM',
+            'VisionLanguage': 'VLM', 'CLIPVision': 'CLIPV',
         }
         return _map.get(model_type, (model_type or 'UNK')[:4].upper())
 
@@ -1444,6 +1480,8 @@ def model_list_html(json_data, target='', *, direct_url=False, base_filter=None)
     # Filter model versions and items
     filtered_items = []
     for item in json_data.get('items', []):
+        if item.get('type') in HIDDEN_CONTENT_TYPES:
+            continue
         versions = filter_versions(item, hide_early_access, hide_paid_models, current_time)
         if versions:
             item['modelVersions'] = versions
@@ -3061,7 +3099,7 @@ def sub_folder_value(content_type, desc=None):
                 folder = getattr(opts, f"{upscale_type}_default_subfolder", folder)
                 break  # stop at first match — was missing before, caused ESRGAN to always win
     else:
-        folder = getattr(opts, f"{content_type}_default_subfolder", 'None')
+        folder = getattr(opts, f"{folder_content_type(content_type)}_default_subfolder", 'None')
     if folder is None:
         return 'None'
     return folder
