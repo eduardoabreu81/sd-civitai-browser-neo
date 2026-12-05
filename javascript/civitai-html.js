@@ -1691,16 +1691,36 @@ function prepareSelectedBrowserDownload(
     ];
 }
 
+// Brings the user to txt2img > Generation after a "Send to txt2img". The
+// '#txt2img_extra_tabs' button alone only switches txt2img's INNER sub-tab, which is
+// enough from the model-info overlay opened on a txt2img card, but from the CivitAI
+// Browser tab the prompt was filled invisibly and the screen stayed put — it looked
+// like nothing was sent. switch_to_txt2img() is the WebUI's own main-tab switcher.
+function goToTxt2imgGeneration() {
+    const txt2imgTab = gradioApp().querySelector('#tab_txt2img');
+    const onTxt2img = txt2imgTab && txt2imgTab.offsetParent !== null;
+    if (!onTxt2img && typeof switch_to_txt2img === 'function') {
+        switch_to_txt2img();
+    }
+    const genButton = gradioApp().querySelector('#txt2img_extra_tabs > div > button');
+    if (genButton) sendClick(genButton);
+    if (!onTxt2img) {
+        // The window keeps the Browser tab's scroll position (often far down the
+        // preview); bring the freshly filled prompt into view.
+        const prompt = gradioApp().querySelector('#txt2img_prompt');
+        if (prompt) prompt.scrollIntoView({ block: 'center' });
+    }
+}
+
 // Sends Image URL to Python to pull generation info
 function sendImgUrl(image_url) {
     const randomNumber = Math.floor(Math.random() * 1000);
-    const genButton = gradioApp().querySelector('#txt2img_extra_tabs > div > button');
     const paddedNumber = String(randomNumber).padStart(3, '0');
     const input = gradioApp().querySelector('#civitai_text2img_input textarea');
     input.value = paddedNumber + '.' + image_url;
     updateInput(input);
     hideCivitaiOverlay();
-    sendClick(genButton);
+    goToTxt2imgGeneration();
 }
 
 // "Send to txt2img" — build the infotext from the meta ALREADY rendered on the
@@ -1724,6 +1744,9 @@ function sendToTxt2img(btn, image_url) {
     };
     let positive = '';
     let negative = '';
+    let width = '';
+    let height = '';
+    let hasSize = false;
     const params = [];
     rows.forEach(row => {
         const key = row.getAttribute('data-key');
@@ -1733,8 +1756,18 @@ function sendToTxt2img(btn, image_url) {
         if (value === '') return;
         if (key === 'prompt') { positive = value; return; }
         if (key === 'negativePrompt') { negative = value; return; }
+        // Structured blobs (ComfyUI's whole workflow under "comfy" — easily 70 KB+ —
+        // plus resources / civitaiResources / hashes / models / vaes) are not A1111
+        // params. Passing them made #paste slow and unreliable, so those images often
+        // sent nothing. Skip any JSON / dict / list value.
+        if (key === 'comfy' || key === 'workflow' || /^[[{]/.test(value)) return;
+        // CivitAI meta from ComfyUI splits size into width/height; A1111 wants "Size: WxH".
+        if (key === 'width') { width = value; return; }
+        if (key === 'height') { height = value; return; }
+        if (key === 'Size') hasSize = true;
         params.push(`${LABELS[key] || key}: ${value}`);
     });
+    if (!hasSize && width && height) params.push(`Size: ${width}x${height}`);
     if (!positive && !negative && params.length === 0) {
         sendImgUrl(image_url);
         return;
@@ -1744,10 +1777,9 @@ function sendToTxt2img(btn, image_url) {
     // prompt is otherwise ignored (so a card with only a prompt sent nothing).
     let final = `${positive}\nNegative prompt: ${negative}`;
     if (params.length) final += `\n${params.join(', ')}`;
-    const genButton = gradioApp().querySelector('#txt2img_extra_tabs > div > button');
     genInfo_to_txt2img(final, false);
     hideCivitaiOverlay();
-    sendClick(genButton);
+    goToTxt2imgGeneration();
 }
 
 // Triggers a browser download for text content using a temporary Blob URL.

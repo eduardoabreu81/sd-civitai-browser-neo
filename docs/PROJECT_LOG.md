@@ -22,6 +22,18 @@
 
 ## Linha do Tempo
 
+### 2026-12-05 — "Send to txt2img" switches to the txt2img tab and drops ComfyUI JSON blobs
+
+**Why:** From the CivitAI Browser tab, "Send to txt2img" filled the prompt but left the user on the Browser tab, so it looked like nothing was sent. The helper only clicked `#txt2img_extra_tabs > div > button` (txt2img's inner "Generation" sub-tab), which is enough from the model-info overlay opened on a txt2img card but never switched the main tab. Also, images generated in ComfyUI carry the whole workflow under the `comfy` meta key (~70 KB) plus `resources` / `civitaiResources` / `hashes` / `models` / `vaes` as JSON. All of that went into the infotext, so `#paste` sometimes took 4–5 s to apply.
+
+**What changed:**
+- New `goToTxt2imgGeneration()` in `civitai-html.js`: calls the WebUI's `switch_to_txt2img()` when txt2img is not the visible tab, then clicks the Generation sub-tab and scrolls the prompt into view. Used by `sendToTxt2img` and `sendImgUrl`. Per-param meta clicks (`metaToTxt2Img`) and trigger-word sends do not switch tabs, so the user can still compose from several rows.
+- `sendToTxt2img` skips `comfy`, `workflow` and any value that starts with `{` or `[`, and merges ComfyUI's separate `width`/`height` into A1111's `Size: WxH`.
+
+**Files changed:** `javascript/civitai-html.js`, `docs/PROJECT_LOG.md`.
+
+**Validation:** Tested on the desktop-casa WebUI with the new functions injected into the page. A real click from the Browser tab now switches to txt2img with the prompt applied. On the three LoRAs whose images have `comfy` meta, 9 of 9 sends applied in ≤1.2 s, and the infotext dropped from ~70 KB to under 1 KB. The deployed copy still runs the old file until it is updated.
+
 ### 2026-12-05 — Content types re-synced with CivitAI (UNet, Text Encoder, CLIP, LLM, Vision LM, CLIP Vision; Workflows removed)
 
 **Why:** The base-model list was refreshed on 2026-12-01 but the content-type list had not changed in a long time. CivitAI's `/api/v1/models` now accepts 23 types; 7 were missing here. Uploads for the newer architectures (MiniMax H3 / Krea 2 / MOSS UNets, Qwen3 text encoders for Z-Image, Qwen-VL) could not be filtered and had no download folder.
