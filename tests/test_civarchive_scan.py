@@ -212,6 +212,9 @@ class TestFileScanTags(_ScanTestCase):
         summary = next(v for v in values if 'outside CivitAI' in str(v))
         self.assertIn('1 updated from CivArchive', summary)
         self.assertIn('1 not found on CivArchive', summary)
+        self.assertIn('Show models not found on CivArchive (1)', summary)
+        self.assertIn('nothing.safetensors', summary)
+        self.assertNotIn('gone.safetensors', summary, 'updated models are not listed')
 
 
 class TestFileScanPreviews(_ScanTestCase):

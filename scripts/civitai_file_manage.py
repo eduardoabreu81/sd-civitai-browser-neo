@@ -1743,7 +1743,8 @@ def _civarchive_scan(files, update_previews, overwrite_toggle, create_html, prog
     Returns counts for the summary: updated / not_archived / errors.
     """
     adapter = _browser_sources.get_browser_source('civarchive')
-    counts = {'updated': 0, 'not_archived': 0, 'errors': 0}
+    counts = {'updated': 0, 'not_archived': 0, 'errors': 0,
+              'not_archived_files': [], 'error_files': []}
     total = len(files)
 
     for i, file_path in enumerate(files):
@@ -1756,6 +1757,7 @@ def _civarchive_scan(files, update_previews, overwrite_toggle, create_html, prog
             archived = _civarchive_listing_for(file_path, adapter)
             if not archived:
                 counts['not_archived'] += 1
+                counts['not_archived_files'].append(file_path)
                 continue
             if update_previews:
                 save_preview(file_path, {'items': [archived]}, overwrite_toggle)
@@ -1766,10 +1768,40 @@ def _civarchive_scan(files, update_previews, overwrite_toggle, create_html, prog
             counts['updated'] += 1
         except Exception as e:
             counts['errors'] += 1
+            counts['error_files'].append(file_path)
             print(f"[CivitAI Browser Neo] CivArchive scan failed for {name}: {e}")
 
-    print(f"[CivitAI Browser Neo] CivArchive scan: {counts}")
+    print(f"[CivitAI Browser Neo] CivArchive scan: {counts['updated']} updated, "
+          f"{counts['not_archived']} not found, {counts['errors']} failed")
+    for file_path in counts['not_archived_files']:
+        print(f"[CivitAI Browser Neo]   not on CivArchive: {file_path}")
     return counts
+
+
+def _display_model_path(file_path):
+    """A model path shortened to the models root when it lives under it."""
+    root = gl.main_folder
+    if root:
+        try:
+            rel = os.path.relpath(file_path, root)
+            if not rel.startswith('..'):
+                return rel
+        except ValueError:  # another drive on Windows
+            pass
+    return file_path
+
+
+def _file_list_details_html(label, file_paths):
+    """A collapsible list of model files for a scan summary."""
+    items = ''.join(
+        f'<li><code>{html.escape(_display_model_path(fp))}</code></li>'
+        for fp in sorted(file_paths, key=lambda p: os.path.basename(p).lower())
+    )
+    return (
+        '<details style="margin-top:6px;"><summary style="cursor:pointer;">'
+        f'{html.escape(label)} ({len(file_paths)})</summary>'
+        f'<ul style="margin:6px 0 0 18px;max-height:320px;overflow-y:auto;">{items}</ul></details>'
+    )
 
 
 def _civarchive_scan_summary_html(counts):
@@ -1778,6 +1810,10 @@ def _civarchive_scan_summary_html(counts):
         f"🗄️ <strong>Models outside CivitAI:</strong> {counts['updated']} updated from CivArchive, "
         f"{counts['not_archived']} not found on CivArchive"
         + (f", {counts['errors']} failed (see terminal)" if counts['errors'] else '')
+        + (_file_list_details_html('Show models not found on CivArchive', counts['not_archived_files'])
+           if counts.get('not_archived_files') else '')
+        + (_file_list_details_html('Show models that failed', counts['error_files'])
+           if counts.get('error_files') else '')
         + '</div>'
     )
 

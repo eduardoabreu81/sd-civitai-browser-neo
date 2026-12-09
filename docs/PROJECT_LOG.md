@@ -22,6 +22,18 @@
 
 ## Linha do Tempo
 
+### 2026-12-09 — CivArchive scan summary lists the models it could not find
+
+**Why:** "Update info & tags" / "Update previews" in Organization reported e.g. "4 updated from CivArchive, 28 not found on CivArchive", but never said which files those were. The user had no way to find them.
+
+**What changed:**
+- `_civarchive_scan()` keeps the paths it could not resolve (`not_archived_files`) and the ones that raised (`error_files`), and prints each unresolved path to the terminal. The one-line counts dict print is now a plain summary line.
+- `_civarchive_scan_summary_html()` adds collapsible `<details>` lists ("Show models not found on CivArchive (N)", "Show models that failed (N)"). Paths are shown relative to the models root (`gl.main_folder`) when they live under it, sorted by file name, HTML-escaped.
+
+**Files changed:** `scripts/civitai_file_manage.py`, `tests/test_civarchive_scan.py`, `docs/PROJECT_LOG.md`.
+
+**Validation:** full suite 564 passed (summary test now checks the list). WebUI smoke test pending.
+
 ### 2026-12-05 — "Send to txt2img" switches to the txt2img tab and drops ComfyUI JSON blobs
 
 **Why:** From the CivitAI Browser tab, "Send to txt2img" filled the prompt but left the user on the Browser tab, so it looked like nothing was sent. The helper only clicked `#txt2img_extra_tabs > div > button` (txt2img's inner "Generation" sub-tab), which is enough from the model-info overlay opened on a txt2img card but never switched the main tab. Also, images generated in ComfyUI carry the whole workflow under the `comfy` meta key (~70 KB) plus `resources` / `civitaiResources` / `hashes` / `models` / `vaes` as JSON. All of that went into the infotext, so `#paste` sometimes took 4–5 s to apply.
