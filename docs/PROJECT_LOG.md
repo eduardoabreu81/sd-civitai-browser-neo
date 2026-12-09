@@ -22,6 +22,16 @@
 
 ## Linha do Tempo
 
+### 2026-12-09 — Content-type pickers show display names
+
+**Why:** The content-type checkboxes and dropdowns showed the raw CivitAI ids ("TextualInversion", "TextEncoder", "CLIPVision"), while cards already used the display names.
+
+**What changed:** New `_type_choices()` in `civitai_gui.py` turns a type list into Gradio `(label, value)` pairs via `_api.get_display_type()`. Used by the Browser and Local Models "Content type" dropdowns, Organization "Content types to scan" and Dashboard "Content types to analyze". Values stay the CivitAI ids, so callbacks, saved Browser defaults and `get_content_choices()` (also used as a folder list) are unchanged. Labels now read Embedding, Text Encoder, CLIP Vision, Vision LM, Aesthetic, Motion, Wildcard.
+
+**Files changed:** `scripts/civitai_gui.py`, `docs/PROJECT_LOG.md`.
+
+**Validation:** full suite 564 passed. WebUI smoke test pending.
+
 ### 2026-12-09 — CivArchive scan summary lists the models it could not find
 
 **Why:** "Update info & tags" / "Update previews" in Organization reported e.g. "4 updated from CivArchive, 28 not found on CivArchive", but never said which files those were. The user had no way to find them.
