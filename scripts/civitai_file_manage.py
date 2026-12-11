@@ -6676,7 +6676,9 @@ def _render_local_slice(page):
     start = page * size
     page_items = items[start:start + size]
     bar = _build_local_pagination_bar(page, pages, total)
-    grid = _api.model_list_html({'items': page_items, 'metadata': data.get('metadata', {})}, target='local')
+    metadata = data.get('metadata', {}) or {}
+    grid = _api.model_list_html({'items': page_items, 'metadata': metadata}, target='local',
+                                base_filter=metadata.get('local_base_filter') or None)
     return gr.update(value=bar + grid + bar)
 
 
@@ -6958,7 +6960,9 @@ def render_local_browser(content_type, base_filter, use_search_term, search_term
 
     # Publish to gl.local_json_data (NOT gl.json_data) so the Local detail panel can
     # resolve clicked cards without clobbering the Browser tab's dataset/pagination.
-    gl.local_json_data = {'items': items, 'metadata': {}}
+    # The base-model filter travels with the cached grid so every page / re-sort
+    # scopes the card status (outdated or not) to the selected families.
+    gl.local_json_data = {'items': items, 'metadata': {'local_base_filter': bf}}
 
     debug_print(f"Local — rendering {len(items)} card(s)"
                 + (f" after base-model filter {bf}" if bf else ""))

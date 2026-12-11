@@ -22,6 +22,16 @@
 
 ## Linha do Tempo
 
+### 2026-12-10 — An up-to-date family no longer hides another family's update
+
+**Why:** After the same-name fix, the Browser (searched with a MOSS filter) showed Abs/Waist/Thighs/Hips/Mature/Breasts-gravity sliders as outdated, but the Local tab (Base model: MOSS Image) kept them green and "Only models with updates" never listed them. These models are installed for two families (e.g. Abs Slider: Anima current + MOSS behind "Moss-image (fixed)"). `get_model_card` used "has_latest wins": any installed version that was newest for its baseModel made the whole card green. The Browser only looked right because a filtered API search returns only the MOSS versions.
+
+**What changed:** Card status is now evaluated per family (baseModel; a single family without `precise_version_check`): a family is current when any of its installed versions is its newest (keeping an old version alongside is fine), and the card is outdated when any family is behind, aligned with `version_match`. An active base-model filter scopes the status to the selected families (MOSS current + Anima behind stays green under a MOSS filter). The Local grid stores its filter in `gl.local_json_data['metadata']['local_base_filter']` and `_render_local_slice` passes it to `model_list_html`, so every page and re-sort keeps it.
+
+**Files changed:** `scripts/civitai_api.py`, `scripts/civitai_file_manage.py`, `tests/test_same_filename_versions.py`, `docs/PROJECT_LOG.md`.
+
+**Validation:** full suite 571 passed; re-rendered the real Forge LoRA folder for 9 MOSS sliders: the 6 with a pending "(fixed)" version are outdated, the 3 current ones installed. WebUI smoke test pending.
+
 ### 2026-12-10 — Same-named re-uploads no longer hide the update on cards
 
 **Why:** Model 2513137 ("Abs Slider") published "Moss-image (fixed)" with the same file name as the installed "Moss-image" (different SHA256). The card matched the new version by file name, counted it as installed and as the newest MOSS Image version, so the card stayed green and offered no update. The Browser panel already handled this (`_same_name_is_other_version`); the card did not.

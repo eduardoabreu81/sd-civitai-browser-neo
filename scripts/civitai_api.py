@@ -1244,8 +1244,9 @@ def model_list_html(json_data, target='', *, direct_url=False, base_filter=None)
             installed_versions_count = len(installed_versions_found)
 
             if installed_entries:
-                has_outdated = False
-                has_latest = False
+                # Per family (baseModel; one shared family without precise check):
+                # True once any installed version of that family is its newest.
+                family_current = {}
 
                 for idx, bm, version_name in installed_entries:
                     if precise_check:
@@ -1262,14 +1263,21 @@ def model_list_html(json_data, target='', *, direct_url=False, base_filter=None)
                     else:
                         outdated = idx > newest_idx
 
-                    if outdated:
-                        has_outdated = True
-                    else:
-                        has_latest = True
+                    family = bm if precise_check else ''
+                    family_current[family] = family_current.get(family, False) or not outdated
 
-                # has_latest wins: if any installed version is the newest for its
-                # baseModel, the model is "up to date" for you (green/blue).
-                if has_latest:
+                # A family is up to date when ANY of its installed versions is its
+                # newest (an old version kept alongside the new one is fine). The
+                # model is outdated when ANY installed family is behind: an
+                # up-to-date Anima install must not hide a MOSS update on the same
+                # model (aligned with version_match).
+                # An active base-model filter (Browser search or Local "Base model")
+                # scopes the status to those families: with MOSS selected, a behind
+                # Anima install must not paint a current MOSS card orange.
+                wanted_bases = _base_filter_set(base_filter) if precise_check else set()
+                scoped = {f: c for f, c in family_current.items() if f.lower() in wanted_bases}
+                has_outdated = not all((scoped or family_current).values())
+                if not has_outdated:
                     # Cross-family (blue): the model offers another baseModel you
                     # don't have AND that lineage has something NEWER than your
                     # installed version. Versions come ordered by date (index 0 =
@@ -1285,10 +1293,8 @@ def model_list_html(json_data, target='', *, direct_url=False, base_filter=None)
                         )
                     )
                     installstatus = 'civmodelcardcrossfamily' if has_cross_family else 'civmodelcardinstalled'
-                elif has_outdated:
-                    installstatus = 'civmodelcardoutdated'
                 else:
-                    installstatus = 'civmodelcardinstalled'
+                    installstatus = 'civmodelcardoutdated'
 
             # Multi-family badge: when versions of multiple distinct baseModels are
             # installed on the same model (e.g. Pony AND Illustrious), show all
