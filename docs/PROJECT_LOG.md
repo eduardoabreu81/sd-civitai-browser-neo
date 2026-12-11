@@ -22,6 +22,16 @@
 
 ## Linha do Tempo
 
+### 2026-12-10 — Same-named re-uploads no longer hide the update on cards
+
+**Why:** Model 2513137 ("Abs Slider") published "Moss-image (fixed)" with the same file name as the installed "Moss-image" (different SHA256). The card matched the new version by file name, counted it as installed and as the newest MOSS Image version, so the card stayed green and offered no update. The Browser panel already handled this (`_same_name_is_other_version`); the card did not.
+
+**What changed:** New `installed_version_flags()` / `_find_installed_version()` in `civitai_api.py`: identity (cached `modelVersionId` or file SHA256) is authoritative, and the file name is only a fallback when no version of the model matched by identity (legacy installs without a sidecar). `get_model_card` uses it for both the displayed version and the install status (outdated/crossfamily/installed border). Download already handles same-name replacement via `handle_existing_model_file`.
+
+**Files changed:** `scripts/civitai_api.py`, `tests/test_same_filename_versions.py`, `docs/PROJECT_LOG.md`.
+
+**Validation:** full suite 568 passed. WebUI smoke test pending.
+
 ### 2026-12-09 — Content-type pickers show display names
 
 **Why:** The content-type checkboxes and dropdowns showed the raw CivitAI ids ("TextualInversion", "TextEncoder", "CLIPVision"), while cards already used the display names.

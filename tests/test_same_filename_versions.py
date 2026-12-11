@@ -65,6 +65,50 @@ class TestSameFilenameVersions(unittest.TestCase):
         self.assertFalse(self._other(KREA))
 
 
+class TestCardInstalledFlags(unittest.TestCase):
+    """Model 2513137 re-uploaded "Moss-image (fixed)" under the same file name as the
+    installed "Moss-image". The card matched the new version by name, counted it as
+    installed (newest of its baseModel) and never showed the model as outdated."""
+
+    FILE = 'Abs_SldierMoss-held400-noop3-wpA.safetensors'
+    VERSIONS = [
+        {'id': 3511519, 'baseModel': 'MOSS Image', 'files': [{'name': FILE, 'hashes': {'SHA256': '267440ABF1'}}]},
+        {'id': 3501379, 'baseModel': 'Krea 2', 'files': [{'name': 'AbsKrea2-A3.safetensors', 'hashes': {'SHA256': '633EF17F64'}}]},
+        {'id': 3438321, 'baseModel': 'MOSS Image', 'files': [{'name': FILE, 'hashes': {'SHA256': '13F57162E0'}}]},
+    ]
+
+    @classmethod
+    def setUpClass(cls):
+        cls._saved_modules = dict(sys.modules)
+        for name in [n for n in sys.modules if n == 'scripts' or n.startswith('scripts.')]:
+            del sys.modules[name]
+        _install_stubs()
+        import scripts.civitai_api as api
+        cls.api = api
+
+    @classmethod
+    def tearDownClass(cls):
+        sys.modules.clear()
+        sys.modules.update(cls._saved_modules)
+
+    def _flags(self, shas=(), ver_ids=()):
+        return self.api.installed_version_flags(
+            self.VERSIONS, {self.FILE.lower()}, set(shas), set(ver_ids))
+
+    def test_same_name_reupload_is_not_installed_by_hash(self):
+        self.assertEqual(self._flags(shas={'13F57162E0'}), [False, False, True])
+
+    def test_same_name_reupload_is_not_installed_by_version_id(self):
+        self.assertEqual(self._flags(ver_ids={3438321}), [False, False, True])
+
+    def test_no_identity_falls_back_to_file_name(self):
+        self.assertEqual(self._flags(), [True, False, True])
+
+    def test_find_installed_version_skips_reupload(self):
+        found = self.api._find_installed_version(self.VERSIONS, {self.FILE.lower()}, {'13F57162E0'}, set())
+        self.assertEqual(found['id'], 3438321)
+
+
 class TestCustomDownloadFilename(unittest.TestCase):
     """The Local tab's editable Model filename box names the downloaded file.
 

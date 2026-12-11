@@ -651,6 +651,41 @@ def normalize_sha256(sha256_hash):
         return None
     return sha256_hash.strip().upper()
 
+def _version_identity_installed(version, existing_files_sha256, existing_version_ids):
+    """True when a version is installed by identity: cached modelVersionId or file SHA256."""
+    if version.get('id') in (existing_version_ids or set()):
+        return True
+    for file in version.get('files', []):
+        file_sha256 = normalize_sha256(file.get('hashes', {}).get('SHA256', ''))
+        if file_sha256 and file_sha256 in (existing_files_sha256 or set()):
+            return True
+    return False
+
+def _version_name_installed(version, existing_files):
+    """True when any file of the version exists on disk under the same file name."""
+    return any((file.get('name') or '').lower() in (existing_files or set())
+               for file in version.get('files', []))
+
+def installed_version_flags(versions, existing_files, existing_files_sha256, existing_version_ids):
+    """Per-version "is installed" flags for one model's version list.
+
+    Identity (cached modelVersionId / SHA256) is authoritative. The file name is
+    only a fallback when NO version of the model matched by identity (legacy
+    installs without a .json sidecar) — creators often re-upload a fixed version
+    under the same file name, and a name match would then flag the new, not yet
+    downloaded version as installed and hide the update.
+    """
+    flags = [_version_identity_installed(v, existing_files_sha256, existing_version_ids)
+             for v in versions]
+    if any(flags):
+        return flags
+    return [_version_name_installed(v, existing_files) for v in versions]
+
+def _find_installed_version(versions, existing_files, existing_files_sha256, existing_version_ids):
+    """First installed version (newest first), or None."""
+    flags = installed_version_flags(versions, existing_files, existing_files_sha256, existing_version_ids)
+    return next((v for v, installed in zip(versions, flags) if installed), None)
+
 def safe_json_load(file_path):
     """Safely load JSON file with error handling"""
     if not os.path.exists(file_path):
@@ -1071,22 +1106,12 @@ def model_list_html(json_data, target='', *, direct_url=False, base_filter=None)
         model_uploader_card = (_creator_data.get('username', '') or '').strip()
         fav_class = ' civcard-favorite' if model_uploader_card in favorite_creators else ''
 
-        # Find the first installed version or fallback to the first version
-        display_version = None
-        for version in item.get('modelVersions', []):
-            if version.get('id') in existing_version_ids:
-                display_version = version
-                break
-            for file in version.get('files', []):
-                file_name = file['name']
-                file_sha256 = normalize_sha256(file.get('hashes', {}).get('SHA256', ''))
-                name_match = file_name.lower() in existing_files
-                sha256_match = file_sha256 and file_sha256 in existing_files_sha256
-                if name_match or sha256_match:
-                    display_version = version
-                    break
-            if display_version:
-                break
+        # Find the first installed version or fallback to the first version.
+        # Identity (cached version id / SHA256) wins over the file name: creators
+        # often re-upload a fixed version under the SAME file name, and a name
+        # match would then wrongly mark the new version as the installed one.
+        display_version = _find_installed_version(
+            item.get('modelVersions', []), existing_files, existing_files_sha256, existing_version_ids)
 
         # Fallback to first version if no installed version found
         if not display_version and item['modelVersions']:
@@ -1194,21 +1219,21 @@ def model_list_html(json_data, target='', *, direct_url=False, base_filter=None)
             installed_versions_found = set()
 
             # --- Collect installation info ---
+            # Identity first, file name only as a fallback (see installed_version_flags):
+            # a same-named re-upload must not count as installed.
+            installed_flags = installed_version_flags(
+                model_versions, existing_files, existing_files_sha256, existing_version_ids)
             for idx, version in enumerate(model_versions):
                 version_name = version.get('name', '')
-                version_installed = False
-                by_id = version.get('id') in existing_version_ids
-                for file in version.get('files', []):
-                    file_name = file['name'].lower()
-                    file_sha256 = normalize_sha256(file.get('hashes', {}).get('SHA256', ''))
-                    if by_id or (file_sha256 and file_sha256 in existing_files_sha256) or (file_name in existing_files):
-                        # Store SHA256 of first installed file found (for delete button)
-                        if not installed_file_sha256:
-                            installed_file_sha256 = file_sha256
-                        version_installed = True
-                        break
-                if by_id and not version_installed:
-                    version_installed = True  # cached version id matched even with no/odd file list
+                version_installed = installed_flags[idx]
+                if version_installed and not installed_file_sha256:
+                    # Store SHA256 of the installed version's file (for delete button):
+                    # the file whose hash is on disk, else the version's first file.
+                    _shas = [normalize_sha256(f.get('hashes', {}).get('SHA256', ''))
+                             for f in version.get('files', [])]
+                    installed_file_sha256 = next(
+                        (s for s in _shas if s and s in existing_files_sha256),
+                        _shas[0] if _shas else None)
                 if version_installed:
                     bm = (version.get('baseModel') or '').strip()
                     installed_entries.append((idx, bm, version_name))
