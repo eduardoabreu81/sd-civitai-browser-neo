@@ -22,6 +22,18 @@
 
 ## Linha do Tempo
 
+### 2026-12-11 — Organization reads the file header before trusting CivitAI
+
+**Why:** Validate Organization moved files by CivitAI's listing `baseModel` alone. On the real library: three Anima LoRAs listed as Krea 2 / Illustrious (Niji-listic, Sexy-Anima-v8, andrd_peekaboostring) were proposed for Krea/ and Illustrious/; FIBO 2 and FLUX 3 checkpoints already in the user's `Fibo2/` and `Flux3/` were proposed for new `Fibo/` and `Flux.3/` folders; a FIBO 2 GGUF listed as "Other" was proposed for `Other/`.
+
+**What changed:**
+- New package `scripts/model_arch/`: `lora_arch.py` vendored byte-identical from sd-webui-merge-studio (commit 7632480, MIT, `CLASSIFIER_VERSION = 6`) and `detect.py`, which maps its labels, and Forge's `huggingface_guess` checkpoint classes (driven from the safetensors header with shape-only stand-ins), to base-model names. The sidecar "sd version" is NOT passed to `lora_arch.classify`: this extension writes CivitAI's value there. GGUF is not read (the FIBO 2 GGUFs declare `general.architecture = flux`).
+- `reconcile_base_model()`: the header wins when it disagrees with CivitAI; CivitAI is kept when compatible (names SDXL fine-tunes); an ambiguous header keeps a file that already sits in one candidate folder; "Other" never pulls a file out of the family folder it sits in; files without CivitAI data are organized by the header when it names one family.
+- `existing_family_folder()`: when the target folder does not exist, reuse a unique existing folder of the same family (`Flux3` for `Flux.3`; `Fibo2` for `Fibo` when the file's base is "Fibo 2.x"). A Qwen v1 file is never aliased into `Qwen 2.1`.
+- Text encoders (`TextEncoder`) are excluded from base-model organization and from the totals; Validate shows how many were left in place. Header-driven moves are marked "· file header" in the Validate table.
+
+**Validation:** full suite 593 passed. Re-ran the decision on 24 files of the real report (Forge detector on the share, Merge Studio torch stub): the 3 Anima LoRAs and all Fibo2/Flux3 files now stay, the GGUF is skipped, the rest unchanged. Inside Forge, FIBO 2 / FLUX 3 / MiniMax H3 checkpoints are recognised by their extensions; outside they fall back to CivitAI. WebUI smoke test pending.
+
 ### 2026-12-11 — Local batch update honors the Base model filter; card refresh uses the grid rule
 
 **Why:** With the Local grid filtered to MOSS Image, "Update selected" on the slider cards downloaded the newest version of EVERY installed family: Anima files were re-downloaded even when already current (Abs Slider "Anima" in the queue log) and Anima/Krea updates were queued although only MOSS was in view. After a download the card also turned orange again: `card_update` marked it current only when the FIRST version of the whole list was installed, and an early-access Illustrious "IXLV2" sits on top of Breasts gravity slider.

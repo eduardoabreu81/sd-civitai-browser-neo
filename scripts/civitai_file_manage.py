@@ -45,6 +45,7 @@ import scripts.civitai_api as _api  # noqa: E402
 import scripts.browser_sources as _browser_sources  # noqa: E402
 import scripts.organization_paths as _org_paths  # noqa: E402
 import scripts.lora_categorizer as _categorizer  # noqa: E402
+import scripts.model_arch.detect as _model_arch  # noqa: E402
 from scripts.civitai_global import print, debug_print  # noqa: E402
 
 
@@ -4279,6 +4280,112 @@ def get_model_info_for_organization(file_path):
     print(f"[Civitai Browser Neo] ⚠️ Could not determine baseModel for: {model_name}")
     return None, model_name, sidecar_tags, manual_category
 
+# Content types that never get a base-model folder: one text encoder serves
+# several image models, so any single base-model folder is wrong for the rest.
+BASE_LESS_CONTENT_TYPES = frozenset({'TextEncoder'})
+
+
+def _header_kind(content_type):
+    """Which header detector applies to a content type ('lora' / 'checkpoint' / None)."""
+    if content_type in _org_paths.LORA_CONTENT_TYPES:
+        return 'lora'
+    if content_type == 'Checkpoint':
+        return 'checkpoint'
+    return None
+
+
+def _first_folder(current_dir, root_folder):
+    """First path segment of current_dir below root_folder ('' when the file sits in the root)."""
+    try:
+        rel = os.path.relpath(current_dir, root_folder)
+    except ValueError:
+        return ''
+    if rel in ('.', '') or rel.startswith('..'):
+        return ''
+    return rel.split(os.sep)[0]
+
+
+def reconcile_base_model(civitai_base, header_bases, current_folder=''):
+    """Pick the base model to organize a file by. Returns (base_model or None, source).
+
+    header_bases: names detected from the file header (_model_arch.detect_bases);
+    several names = the header cannot tell them apart; empty = unknown.
+    current_folder: first folder of the file below its content-type root.
+
+    * CivitAI agrees with the header -> CivitAI's name (it can name fine-tunes the
+      header cannot, e.g. Illustrious on an SDXL file).
+    * They disagree, or CivitAI has nothing -> the header, when it names one family.
+      An ambiguous header keeps the file where it is if that folder is one of the
+      candidates, else gives no answer.
+    * No header answer -> CivitAI, except that a bare "Other" never pulls a file out
+      of the family folder it already sits in (a FIBO 2 GGUF listed as "Other").
+    """
+    header_bases = list(header_bases or ())
+    civitai_folder = normalize_base_model(civitai_base) if civitai_base else None
+    if civitai_folder == 'Other':
+        civitai_folder = None
+    header_folders = []
+    for base in header_bases:
+        folder = normalize_base_model(base)
+        if folder and folder != 'Other' and folder not in header_folders:
+            header_folders.append(folder)
+
+    if header_folders:
+        if civitai_folder and civitai_folder in header_folders:
+            return civitai_base, 'civitai'
+        if len(header_folders) == 1:
+            return next(b for b in header_bases if normalize_base_model(b) == header_folders[0]), 'header'
+        if current_folder:
+            current = normalize_base_model(current_folder) if current_folder not in header_folders else current_folder
+            if current in header_folders:
+                return next(b for b in header_bases if normalize_base_model(b) == current), 'header'
+        return None, 'header'
+
+    if civitai_folder:
+        return civitai_base, 'civitai'
+    if civitai_base and not current_folder:
+        return civitai_base, 'civitai'  # "Other" from the root still goes to Other/
+    return None, 'civitai'
+
+
+def _compact(name):
+    return re.sub(r'[^a-z0-9]', '', str(name or '').lower())
+
+
+def existing_family_folder(root_folder, folder_name, base_names=(), subdir_cache=None):
+    """The folder to use for folder_name under root_folder.
+
+    folder_name itself when it exists. Otherwise an existing subfolder that is the
+    same family under the user's own spelling: 'Flux3' for 'Flux.3', or a more
+    specific version the file's own base name also carries ('Fibo2' for 'Fibo'
+    when the base is 'Fibo 2.0 Turbo'). Only a unique match counts; 'Other' and
+    nested targets (Wan/I2V) are never aliased.
+    """
+    if not folder_name or folder_name == 'Other' or os.sep in folder_name or '/' in folder_name:
+        return folder_name
+    if os.path.isdir(os.path.join(root_folder, folder_name)):
+        return folder_name
+    cache = subdir_cache if subdir_cache is not None else {}
+    if root_folder not in cache:
+        try:
+            cache[root_folder] = [d for d in os.listdir(root_folder)
+                                  if os.path.isdir(os.path.join(root_folder, d))]
+        except OSError:
+            cache[root_folder] = []
+    target = _compact(folder_name)
+    names = [_compact(n) for n in base_names if n]
+    matches = []
+    for sub in cache[root_folder]:
+        key = _compact(sub)
+        if not key:
+            continue
+        same = key == target
+        more_specific = key.startswith(target) and any(n.startswith(key) for n in names)
+        if same or more_specific:
+            matches.append(sub)
+    return matches[0] if len(matches) == 1 else folder_name
+
+
 def analyze_organization_plan(folders, progress=None, organize_by_base=True, organize_by_category=False):
     """
     Analyze current model files and create an organization plan.
@@ -4327,6 +4434,8 @@ def analyze_organization_plan(folders, progress=None, organize_by_base=True, org
 
     files_processed = 0
     total_files = len(files)
+    excluded_files = 0   # content types never organized by base model (text encoders)
+    _subdir_cache = {}   # root folder -> its immediate subfolders (existing_family_folder)
 
     # Nothing to do if both modes are disabled
     if not organize_by_base and not organize_by_category:
@@ -4338,10 +4447,6 @@ def analyze_organization_plan(folders, progress=None, organize_by_base=True, org
         if progress is not None:
             file_name = os.path.basename(file_path)
             progress(files_processed / total_files, desc=f"Analyzing: {file_name}")
-
-        base_model_raw, model_name, tags, manual_category = get_model_info_for_organization(file_path)
-        file_stem = os.path.splitext(os.path.basename(file_path))[0]
-        description = _lora_dex_description(file_path)
 
         # Get current directory and determine root model-type folder.
         # Resolved by longest matching configured root rather than by folder name:
@@ -4357,17 +4462,38 @@ def analyze_organization_plan(folders, progress=None, organize_by_base=True, org
             continue
         root_folder = str(root_folder)
 
+        # Text encoders serve several image models (one Qwen3.5 encoder feeds MOSS,
+        # MiniMax H3...): a base-model folder would be wrong for all but one.
+        if content_type in BASE_LESS_CONTENT_TYPES:
+            excluded_files += 1
+            continue
+
+        base_model_raw, model_name, tags, manual_category = get_model_info_for_organization(file_path)
+        file_stem = os.path.splitext(os.path.basename(file_path))[0]
+        description = _lora_dex_description(file_path)
+
         is_lora = content_type in _org_paths.LORA_CONTENT_TYPES
 
         # Determine base-model folder segment (may be empty if organize_by_base is False)
         base_model_folder = ''
+        base_source = 'civitai'
         if organize_by_base:
+            # The file's own header outranks CivitAI's listing label (see
+            # reconcile_base_model); CivitAI still names fine-tunes the header
+            # cannot tell apart (Illustrious vs Pony on an SDXL file).
+            header_bases = _model_arch.detect_bases(file_path, _header_kind(content_type))
+            base_model_raw, base_source = reconcile_base_model(
+                base_model_raw, header_bases, _first_folder(current_dir, root_folder))
             if not base_model_raw:
                 organization_plan['files_without_info'] += 1
                 continue
             base_model_folder = normalize_base_model(base_model_raw)
             if not base_model_folder:
                 continue
+            # Reuse the folder the user already keeps this family in (Fibo2 for
+            # "Fibo", Flux3 for "Flux.3") instead of creating a parallel one.
+            base_model_folder = existing_family_folder(
+                root_folder, base_model_folder, [base_model_raw] + list(header_bases), _subdir_cache)
             organization_plan['files_with_info'] += 1
         elif base_model_raw:
             # Count as with-info even if base model is not being used for sorting
@@ -4423,7 +4549,8 @@ def analyze_organization_plan(folders, progress=None, organize_by_base=True, org
             'base_model': target_suffix,
             'category': category or '',
             'model_name': model_name,
-            'size': os.path.getsize(file_path) if os.path.exists(file_path) else 0
+            'size': os.path.getsize(file_path) if os.path.exists(file_path) else 0,
+            'source': base_source,  # 'civitai' or 'header' (file header overrode CivitAI)
         })
 
         # Update summary
@@ -4436,7 +4563,8 @@ def analyze_organization_plan(folders, progress=None, organize_by_base=True, org
         organization_plan['summary'][target_suffix]['count'] += 1
         organization_plan['summary'][target_suffix]['size'] += organization_plan['moves'][-1]['size']
 
-    organization_plan['total_files'] = total_files
+    organization_plan['total_files'] = total_files - excluded_files
+    organization_plan['excluded_files'] = excluded_files
 
     return organization_plan
 
@@ -4906,19 +5034,30 @@ def validate_organization(folders, organize_by_base=True, organize_by_category=F
     for m in misplaced:
         current_folder = os.path.basename(os.path.dirname(m['from']))
         expected_folder = m['base_model']
+        header_mark = (' <span title="Family read from the file header; it overrides the CivitAI listing"'
+                       ' style="font-size:11px;opacity:0.75;">· file header</span>'
+                       if m.get('source') == 'header' else '')
         rows_html += f'''
         <tr style="border-bottom:1px solid var(--border-color-primary);">
             <td style="padding:6px 10px;font-family:monospace;font-size:12px;">{m['model_name']}</td>
             <td style="padding:6px 10px;text-align:center;color:#e57373;">{current_folder or '(root)'}</td>
             <td style="padding:6px 10px;text-align:center;">→</td>
-            <td style="padding:6px 10px;text-align:center;color:#81c784;">{expected_folder}/</td>
+            <td style="padding:6px 10px;text-align:center;color:#81c784;">{expected_folder}/{header_mark}</td>
         </tr>'''
 
     no_meta_note = (
         f'<div style="margin-top:12px;padding:10px;background:#fff3cd;border-radius:5px;font-size:13px;">'
-        f'⚠️ {no_meta} file(s) have no .json metadata and were skipped.</div>'
+        f'⚠️ {no_meta} file(s) have no base model (no CivitAI data and an unrecognised file header)'
+        f' and were skipped.</div>'
         if no_meta > 0 else ''
     )
+    excluded = plan.get('excluded_files', 0)
+    if excluded:
+        no_meta_note += (
+            f'<div style="margin-top:8px;padding:10px;background:var(--background-fill-secondary);'
+            f'border-radius:5px;font-size:13px;">ℹ️ {excluded} text encoder(s) left in place: one encoder'
+            f' serves several image models, so they are not sorted by base model.</div>'
+        )
 
     html = f'''
     <div style="padding:15px;border:1px solid var(--border-color-primary);border-radius:8px;margin:10px 0;">
