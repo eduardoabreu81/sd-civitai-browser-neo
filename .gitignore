@@ -44,3 +44,5 @@ ENV/
 
 AGENTS.md
 
+# internal docs, kept local
+docs/
