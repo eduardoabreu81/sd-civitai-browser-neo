@@ -462,7 +462,18 @@ def delete_model(delete_finish=None, model_filename=None, model_string=None, lis
     else:
         model_versions = model_ver
 
-    (model_name, ver_value, ver_choices) = _file.card_update(model_versions, model_string, list_versions, False)
+    # Full version list (if known) so the refreshed card follows the grid's per-family rule.
+    _versions = None
+    _sources = [model_json] if model_json else []
+    _sources += [getattr(gl, 'local_json_data', None), gl.json_data]
+    for _src in _sources:
+        _items = _src.get('items', []) if isinstance(_src, dict) else []
+        _hit = next((it for it in _items if _api.model_id_matches(it.get('id'), model_id)), None)
+        if _hit and _hit.get('modelVersions'):
+            _versions = _hit['modelVersions']
+            break
+    (model_name, ver_value, ver_choices) = _file.card_update(model_versions, model_string, list_versions, False,
+                                                             versions=_versions)
     selected_content_type = None
     desc = None
     if model_json:
@@ -1400,7 +1411,7 @@ def save_images(preview_html, model_filename, install_path, sub_folder, api_resp
     else:
         print('No images were downloaded.')
 
-def card_update(gr_components, model_name, list_versions, is_install):
+def card_update(gr_components, model_name, list_versions, is_install, versions=None, base_filter=None):
     if gr_components:
         version_choices = gr_components['choices']
     else:
@@ -1423,6 +1434,16 @@ def card_update(gr_components, model_name, list_versions, is_install):
 
     if not version_choices_clean:
         return model_name, list_versions, version_choices
+
+    if versions:
+        # Same rule as the grid (_api.install_status): per family, scoped by the
+        # base-model filter. The plain "is the first choice installed?" check below
+        # painted a card orange after a MOSS update just because a newer version of
+        # another family (e.g. an early-access Illustrious) sits at the top.
+        status = _api.install_status_from_choices(versions, version_choices_clean, base_filter=base_filter)
+        model_name += {'civmodelcardoutdated': '.Old', 'civmodelcardcrossfamily': '.Cross',
+                       'civmodelcardinstalled': '.New'}.get(status, '.None')
+        return model_name, version_value_clean, version_choices_clean
 
     first_version_installed = '[Installed]' in version_choices_clean[0]
     any_later_version_installed = any('[Installed]' in version for version in version_choices_clean[1:])

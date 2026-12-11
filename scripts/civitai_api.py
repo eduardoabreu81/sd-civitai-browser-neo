@@ -686,6 +686,81 @@ def _find_installed_version(versions, existing_files, existing_files_sha256, exi
     flags = installed_version_flags(versions, existing_files, existing_files_sha256, existing_version_ids)
     return next((v for v, installed in zip(versions, flags) if installed), None)
 
+def install_status(versions, installed_flags, base_filter=None, precise_check=None):
+    """Card status class for one model: 'civmodelcardoutdated', 'civmodelcardcrossfamily',
+    'civmodelcardinstalled', or '' when no version is installed.
+
+    Shared by the card renderer and the post-download/delete card refresh so both
+    always agree. Families are baseModels (one shared family without
+    precise_version_check). A family is current when any of its installed versions
+    is its newest (an old version kept alongside the new one is fine); the model is
+    outdated when ANY installed family is behind, so a current Anima install never
+    hides a MOSS update (aligned with version_match). An active base-model filter
+    scopes the status to the selected families. Versions are newest-first (index 0).
+    Semantic name comparison is only a tie-breaker when both names carry clean
+    numbers (v1.0 vs v2.0); free-text names fall back to the array index.
+    """
+    if precise_check is None:
+        precise_check = getattr(opts, 'precise_version_check', True)
+    versions = versions or []
+    installed = [(idx, (v.get('baseModel') or '').strip(), v.get('name', ''))
+                 for idx, (v, flag) in enumerate(zip(versions, installed_flags)) if flag]
+    if not installed:
+        return ''
+
+    base_newest_idx = {}  # baseModel -> newest (lowest) index
+    for idx, version in enumerate(versions):
+        base_newest_idx.setdefault((version.get('baseModel') or '').strip(), idx)
+
+    family_current = {}
+    for idx, bm, version_name in installed:
+        newest_idx = base_newest_idx.get(bm, 0) if precise_check else 0
+        newest_name = versions[newest_idx].get('name', '')
+        _f1, inst_parts = _file.extract_version_from_ver_name(version_name)
+        _f2, newest_parts = _file.extract_version_from_ver_name(newest_name)
+        if inst_parts and newest_parts:
+            outdated = _file.compare_version_parts(inst_parts, newest_parts) < 0
+        else:
+            outdated = idx > newest_idx
+        family = bm if precise_check else ''
+        family_current[family] = family_current.get(family, False) or not outdated
+
+    wanted_bases = _base_filter_set(base_filter) if precise_check else set()
+    scoped = {f: c for f, c in family_current.items() if f.lower() in wanted_bases}
+    if not all((scoped or family_current).values()):
+        return 'civmodelcardoutdated'
+
+    # Cross-family (blue): another baseModel you don't have has a version NEWER
+    # than your newest installed one (old/abandoned lineages are ignored).
+    installed_bases = {bm for _idx, bm, _n in installed}
+    my_newest_idx = min(idx for idx, _bm, _n in installed)
+    if precise_check and any(bm not in installed_bases and newest_i < my_newest_idx
+                             for bm, newest_i in base_newest_idx.items()):
+        return 'civmodelcardcrossfamily'
+    return 'civmodelcardinstalled'
+
+def install_status_from_choices(versions, version_choices, base_filter=None):
+    """install_status() for a model whose installed versions are known only from its
+    version dropdown labels ('[Installed]' suffix), e.g. right after a download.
+
+    Applies the grid's version filters (no files, hidden early-access/paid) so the
+    refreshed card gets the same colour a fresh render would give it.
+    """
+    installed_names = {strip_version_suffixes(c) for c in (version_choices or [])
+                       if '[Installed]' in str(c)}
+    hide_early = getattr(opts, 'hide_early_access', True)
+    hide_paid = getattr(opts, 'hide_paid_models', False)
+    visible = []
+    for version in versions or []:
+        if not version.get('files'):
+            continue
+        kind = get_access_kind(version)
+        if (hide_early and kind == ACCESS_EARLY) or (hide_paid and kind == ACCESS_PAID):
+            continue
+        visible.append(version)
+    flags = [(v.get('name') or '').strip() in installed_names for v in visible]
+    return install_status(visible, flags, base_filter=base_filter)
+
 def safe_json_load(file_path):
     """Safely load JSON file with error handling"""
     if not os.path.exists(file_path):
@@ -1207,13 +1282,6 @@ def model_list_html(json_data, target='', *, direct_url=False, base_filter=None)
         if model_versions:
             precise_check = getattr(opts, 'precise_version_check', True)
 
-            # Newest (lowest) array index per baseModel; index 0 is newest overall.
-            base_newest_idx = {}
-            for idx, version in enumerate(model_versions):
-                bm = (version.get('baseModel') or '').strip()
-                if bm not in base_newest_idx:
-                    base_newest_idx[bm] = idx
-
             installed_entries = []     # (idx, baseModel, version_name)
             installed_basemodels = []  # ordered unique baseModels installed
             installed_versions_found = set()
@@ -1244,57 +1312,8 @@ def model_list_html(json_data, target='', *, direct_url=False, base_filter=None)
             installed_versions_count = len(installed_versions_found)
 
             if installed_entries:
-                # Per family (baseModel; one shared family without precise check):
-                # True once any installed version of that family is its newest.
-                family_current = {}
-
-                for idx, bm, version_name in installed_entries:
-                    if precise_check:
-                        newest_idx = base_newest_idx.get(bm, 0)
-                    else:
-                        newest_idx = 0
-                    newest_name = model_versions[newest_idx].get('name', '')
-
-                    # Prefer semantic comparison only when both names are clean numbers.
-                    _f1, inst_parts = _file.extract_version_from_ver_name(version_name)
-                    _f2, newest_parts = _file.extract_version_from_ver_name(newest_name)
-                    if inst_parts and newest_parts:
-                        outdated = _file.compare_version_parts(inst_parts, newest_parts) < 0
-                    else:
-                        outdated = idx > newest_idx
-
-                    family = bm if precise_check else ''
-                    family_current[family] = family_current.get(family, False) or not outdated
-
-                # A family is up to date when ANY of its installed versions is its
-                # newest (an old version kept alongside the new one is fine). The
-                # model is outdated when ANY installed family is behind: an
-                # up-to-date Anima install must not hide a MOSS update on the same
-                # model (aligned with version_match).
-                # An active base-model filter (Browser search or Local "Base model")
-                # scopes the status to those families: with MOSS selected, a behind
-                # Anima install must not paint a current MOSS card orange.
-                wanted_bases = _base_filter_set(base_filter) if precise_check else set()
-                scoped = {f: c for f, c in family_current.items() if f.lower() in wanted_bases}
-                has_outdated = not all((scoped or family_current).values())
-                if not has_outdated:
-                    # Cross-family (blue): the model offers another baseModel you
-                    # don't have AND that lineage has something NEWER than your
-                    # installed version. Versions come ordered by date (index 0 =
-                    # newest overall), so an alternative baseModel only counts when
-                    # its newest version sits at a lower index than yours. This
-                    # ignores old/abandoned variants in other baseModels.
-                    my_newest_idx = min(idx for idx, _bm, _n in installed_entries)
-                    has_cross_family = (
-                        precise_check
-                        and any(
-                            bm not in installed_basemodels and newest_i < my_newest_idx
-                            for bm, newest_i in base_newest_idx.items()
-                        )
-                    )
-                    installstatus = 'civmodelcardcrossfamily' if has_cross_family else 'civmodelcardinstalled'
-                else:
-                    installstatus = 'civmodelcardoutdated'
+                installstatus = install_status(model_versions, installed_flags,
+                                               base_filter=base_filter, precise_check=precise_check)
 
             # Multi-family badge: when versions of multiple distinct baseModels are
             # installed on the same model (e.g. Pony AND Illustrious), show all

@@ -195,6 +195,9 @@ function updateCard(modelNameWithSuffix, allowRefresh = true) {
         case 'New':
             additionalClassName = 'civmodelcardinstalled';
             break;
+        case 'Cross':
+            additionalClassName = 'civmodelcardcrossfamily';
+            break;
         default:
             return;
     }
@@ -1278,7 +1281,9 @@ function updateSelectedLocalModels() {
         return;
     }
     setCivDownloadOrigin('local');
-    trigger.value = JSON.stringify(selectedModelsLocal);
+    // scope:'local' makes Python honor the Local grid's Base model filter (only the
+    // selected families are updated). The Browser Update Mode sends a plain list.
+    trigger.value = JSON.stringify({scope: 'local', models: selectedModelsLocal, ts: Date.now()});
     updateInput(trigger);
 }
 

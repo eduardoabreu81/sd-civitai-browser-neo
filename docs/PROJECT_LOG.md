@@ -22,6 +22,21 @@
 
 ## Linha do Tempo
 
+### 2026-12-11 — Local batch update honors the Base model filter; card refresh uses the grid rule
+
+**Why:** With the Local grid filtered to MOSS Image, "Update selected" on the slider cards downloaded the newest version of EVERY installed family: Anima files were re-downloaded even when already current (Abs Slider "Anima" in the queue log) and Anima/Krea updates were queued although only MOSS was in view. After a download the card also turned orange again: `card_update` marked it current only when the FIRST version of the whole list was installed, and an early-access Illustrious "IXLV2" sits on top of Breasts gravity slider.
+
+**What changed:**
+- `updateSelectedLocalModels` sends `{"scope": "local", "models": [...]}`; `update_selected_models` then passes the filter the Local grid was loaded with (`local_grid_base_filter()`, from `gl.local_json_data['metadata']`) to `selected_to_queue`. The Browser Update Mode keeps sending a plain list (no filter).
+- `_resolve_versions_to_download` returns only versions that are not installed yet, so an up-to-date family next to a behind one is never re-downloaded.
+- The card colour rule moved to `_api.install_status()` (shared by `get_model_card`); `install_status_from_choices()` applies it from the dropdown labels plus the grid's access filters. `card_update` uses it when given the model's versions (download completion and delete), returning `.Old` / `.New` / `.Cross` (new JS case → `civmodelcardcrossfamily`) / `.None`; without versions it keeps the legacy rule.
+
+**Open:** Thighs slider ended up as only `Thighs_SldierMoss2-held-remap15.1.safetensors` (the fixed version, by size) with no sidecar/preview; the original file and sidecars are gone. The `.1` suffix matches aria2 auto-renaming over an existing file; the root cause is not confirmed from the queue log.
+
+**Files changed:** `scripts/civitai_api.py`, `scripts/civitai_download.py`, `scripts/civitai_file_manage.py`, `javascript/civitai-html.js`, `tests/test_local_update_scope.py`, `docs/PROJECT_LOG.md`.
+
+**Validation:** full suite 578 passed. WebUI smoke test pending.
+
 ### 2026-12-10 — An up-to-date family no longer hides another family's update
 
 **Why:** After the same-name fix, the Browser (searched with a MOSS filter) showed Abs/Waist/Thighs/Hips/Mature/Breasts-gravity sliders as outdated, but the Local tab (Base model: MOSS Image) kept them green and "Only models with updates" never listed them. These models are installed for two families (e.g. Abs Slider: Anima current + MOSS behind "Moss-image (fixed)"). `get_model_card` used "has_latest wins": any installed version that was newest for its baseModel made the whole card green. The Browser only looked right because a filtered API search returns only the MOSS versions.
