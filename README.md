@@ -45,23 +45,6 @@ Browse, download, and manage your model library directly inside Forge Neo — mu
 - **Fixed re-uploads show as updates** — a creator's fixed version uploaded under the same file name was taken for the installed one; the card now matches versions by their ID or hash, and the file name only for old installs without that information
 - **Send to txt2img switches tabs again** — from the Browser tab it filled the prompt but stayed on the Browser; it now opens txt2img's Generation tab and scrolls to the prompt. Pictures made in ComfyUI no longer paste their whole workflow into the parameters, which took up to 5 seconds
 
-### v1.1.2 — Content Types in Sync
-
-- **New content types for the newer architectures** — the **Content type** filter now offers **UNet**, **TextEncoder**, **CLIP**, **LLM**, **VisionLanguage** and **CLIPVision**, as CivitAI does. Diffusion-only UNets (MiniMax H3, Krea 2, MOSS Image) go to the checkpoint folder. Text encoders, including CLIP, LLM and VisionLanguage uploads such as the Qwen3 encoders for Z-Image, go to `models/text_encoder` (or your `--text-encoder-dirs`), where Forge Neo's VAE / Text Encoder menu finds them. CLIP Vision models go to the IP-Adapter's `clip_vision` folder. See [Supported Model Types](https://github.com/eduardoabreu81/sd-civitai-browser-neo/wiki/Supported-Model-Types).
-- **Types Forge Neo cannot use are gone** — **Workflows**, **ComfyWorkflows** (ComfyUI workflows) and **Hypernetwork** no longer appear in the filter or in search results, even when no content type is selected.
-
-### v1.1.1 — Base-Model Filters in Sync
-
-- **The base-model filter matches what Forge Neo runs today** — the list was checked again against CivitAI and the Forge Neo extensions. New: **MiniMax H3 Image**, **Fibo 2.0** and **Fibo 2.0 Turbo**, **Ming Image Design 0.1** and **Ming Image Design Layer 0.1**, with their own card badges and organization folders (`Fibo/`, `Ming Image/`; H3 Image goes to `MiniMax H3/`). See [Supported Model Types](https://github.com/eduardoabreu81/sd-civitai-browser-neo/wiki/Supported-Model-Types).
-- **Labels that find nothing or do not run are gone** — **SDXL Turbo** (CivitAI returns no models for it), **MOSS Image Base** (CivitAI merged it into **MOSS Image**, and Hugging Face and ModelScope results are now labeled the same way), **Flux.2 D** and **Wan Video 2.2 TI2V-5B** (Forge Neo runs Flux.2 Klein and Wan 2.2 14B only). Files you already have keep their badge and folder.
-
-### v1.1.0 — Multi-Version Pages
-
-- **See when a page holds more than one version** — creators often publish several models or variants on one page (poses, faces, outfits, or one LoRA per base model). Cards now show an **N versions** badge when the page has more than one downloadable version inside your base-model filter (turn it off with **Show a "N versions" badge**).
-- **Pick exactly which versions to download** — the model panel lists every version of the page under **Versions to download**, with `[Installed]`, `(Early Access)` and `(Paid)` marked. **Download model** queues what you tick: the version shown in the panel as before, the others as additions that never replace anything you have. Ticking another version also brings the Download button back when the shown one is already installed.
-- **Bulk downloads follow your picks** — versions ticked in the panel are remembered per model, and **Download all selected** queues them instead of the automatic choice. When a batch leaves free versions behind, a summary lists those models.
-- **Same-named versions never overwrite each other** — when two versions of a model share a filename, the extra one is saved with the version name appended instead of replacing the first.
-
 The v1.0.x releases (early-access check per version, video previews, safer updates and more) are in the full changelog.
 
 📖 **[Full changelog](https://github.com/eduardoabreu81/sd-civitai-browser-neo/wiki/Changelog)** — every release back to v0.1.0 · **[Roadmap](https://github.com/eduardoabreu81/sd-civitai-browser-neo/wiki/Roadmap)** — what's planned for v1.2.0
