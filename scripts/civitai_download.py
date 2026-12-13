@@ -1226,14 +1226,43 @@ def _classify_download_redirect(link):
         return 'page'
     return 'file'
 
+# Why CivitAI refused the last download request, when it said so itself.
+# A 401 is not always about the API key: CivitAI also answers 401 with e.g.
+# "The creator of this asset has disabled downloads on this file", with or
+# without a valid key. get_download_link() returns 'DENIED' for those and
+# leaves the server's reason here for the caller to show.
+last_denied_reason = ''
+
+# 401 messages that really mean "authenticate first".
+_AUTH_HINTS = ('log in', 'logged in', 'login', 'sign in', 'signed in', 'api key', 'apikey', 'token', 'authenticat')
+
+def _classify_unauthorized(response):
+    """Tell 'needs an API key' apart from 'refused for another reason' on a 401/403."""
+    global last_denied_reason
+    message = ''
+    try:
+        body = response.json()
+        if isinstance(body, dict):
+            message = str(body.get('message') or '').strip()
+    except ValueError:
+        pass
+    if message and not any(h in message.lower() for h in _AUTH_HINTS):
+        last_denied_reason = message
+        return 'DENIED'
+    if response.status_code == 403:
+        return None
+    return 'NO_API'
+
 def get_download_link(url, model_id):
+    global last_denied_reason
+    last_denied_reason = ''
     headers = _api.get_headers(model_id)
     proxies, ssl = _api.get_proxies()
 
     response = requests.get(url, headers=headers, allow_redirects=False, proxies=proxies, verify=ssl)
 
-    if response.status_code == 401:
-        return 'NO_API'
+    if response.status_code in (401, 403):
+        return _classify_unauthorized(response)
 
     if 300 <= response.status_code <= 308:
         if 'login?returnUrl' in response.text and 'reason=download-auth' in response.text:
@@ -1323,8 +1352,21 @@ def download_file(url, file_path, install_path, model_id, progress=gr.Progress()
             gl.download_fail = True
             return
 
+        elif download_link == 'DENIED':
+            msg = f"File: '{file_name}' can't be downloaded, CivitAI refused it: {last_denied_reason}"
+            print(msg)
+            gl.download_fail = 'NO_API'  # never started: keep any existing file
+            if progress is not None:
+                progress(0, desc=msg)
+                time.sleep(5)
+            return
+
         elif download_link == 'NO_API':
-            msg = f"File: '{file_name}' requires a personal CivitAI API to be downloaded, you can set your own API key in the CivitAI Browser+ settings in the SD-WebUI settings tab"
+            if _api.get_headers().get('Authorization'):
+                msg = (f"File: '{file_name}' requires a personal CivitAI API key to be downloaded, "
+                       f"and CivitAI rejected the configured key — check it in Settings → CivitAI Browser Neo")
+            else:
+                msg = f"File: '{file_name}' requires a personal CivitAI API key to be downloaded, you can set your own API key in Settings → CivitAI Browser Neo"
             print(msg)
             gl.download_fail = 'NO_API'
             if progress is not None:
@@ -1454,7 +1496,7 @@ def download_file(url, file_path, install_path, model_id, progress=gr.Progress()
                         # Refresh signed download link and re-add
                         try:
                             download_link = get_download_link(url, model_id)
-                            if not download_link or download_link == 'NO_API':
+                            if not download_link or download_link in ('NO_API', 'DENIED'):
                                 raise ValueError("Could not refresh download link")
                             gid = _aria2_add_uri(download_link)
                             print(f"Retrying download of '{file_name}' with fresh link.")
@@ -1565,6 +1607,15 @@ def download_file_old(url, file_path, model_id, progress=gr.Progress() if queue 
                 progress(0, desc=msg)
                 time.sleep(5)
             gl.download_fail = True
+            return
+
+        elif download_link == 'DENIED':
+            msg = f"File: '{file_name_display}' can't be downloaded, CivitAI refused it: {last_denied_reason}"
+            print(msg)
+            gl.download_fail = 'NO_API'
+            if progress != None:
+                progress(0, desc=msg)
+                time.sleep(5)
             return
 
         elif download_link == 'NO_API':

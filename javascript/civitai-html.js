@@ -1447,7 +1447,7 @@ function setLocalDownloadProgressBar(attempt) {
         const label = innerEl ? innerEl.innerText : '';
         sawProgress = true;
 
-        if (/Encountered an error during download of|not found on CivitAI servers|requires a personal CivitAI API/.test(label)) {
+        if (/Encountered an error during download of|not found on CivitAI servers|requires a personal CivitAI API|CivitAI refused it/.test(label)) {
             render(0, 'Download failed', 'failed');
             worker.stop();
             clearSoon();
@@ -1570,7 +1570,7 @@ function setDownloadProgressBar() {
             gradio_html.value = gradio_input;
             updateInput(gradio_html);
             return;
-        } else if (dlText.includes('Encountered an error during download of') || dlText.includes('not found on CivitAI servers') || dlText.includes('requires a personal CivitAI API to be downloaded')) {
+        } else if (dlText.includes('Encountered an error during download of') || dlText.includes('not found on CivitAI servers') || dlText.includes('requires a personal CivitAI API') || dlText.includes('CivitAI refused it')) {
             worker.stop();
             dlBtn = dlItem.querySelector('.dl_action_btn > span');
             dlBtn.innerText = 'Remove';
