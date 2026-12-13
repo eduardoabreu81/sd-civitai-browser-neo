@@ -2400,7 +2400,7 @@ def send_to_browser(model_name, content_type, click_first_item):
         gr.update(value=output_html),  # Card HTML
         gr.update(interactive=False),   # Prev Button
         gr.update(interactive=False),   # Next Button
-        gr.update(value=1, maximum=1),  # Page Slider
+        gr.update(value=1, maximum=2),  # Page Slider (Gradio 6 needs maximum > minimum)
         gr.update(value=number)        # Click first card trigger
     )
 
@@ -6683,7 +6683,7 @@ def exit_update_mode(content_type, sort_type, period_type, use_search_term, sear
         gr.update(value=placeholder),  # list_html reset
         gr.update(interactive=False),  # prev page
         gr.update(interactive=False),  # next page
-        gr.update(value=1, maximum=1), # page slider
+        gr.update(value=1, maximum=2), # page slider (Gradio 6 needs maximum > minimum)
     )
 
 ## === ANXETY EDITs ===

@@ -393,7 +393,8 @@ def on_ui_tabs():
             with gr.Row(elem_id=header):
                 with gr.Row(elem_id='pageBox'):
                     get_prev_page = gr.Button(value='Prev page', interactive=False, elem_id='pageBtn1')
-                    page_slider = gr.Slider(label='Current page:', step=1, minimum=1, maximum=1, min_width=80, elem_id='pageSlider')
+                    # Gradio 6 refuses a slider whose minimum is not below its maximum: one page still gets 1..2
+                    page_slider = gr.Slider(label='Current page:', step=1, minimum=1, maximum=2, min_width=80, elem_id='pageSlider')
                     get_next_page = gr.Button(value='Next page', interactive=False, elem_id='pageBtn2')
                 with gr.Row(elem_id='pageBoxMobile'):
                     pass # Row used for button placement on mobile
@@ -2586,7 +2587,7 @@ def on_ui_settings():
             default=512,
             label='Resize preview size',
             component=gr.Slider,
-            component_args=lambda: {'maximum': '1024', 'minimum': '128', 'step': '32'},
+            component_args=lambda: {'maximum': 1024, 'minimum': 128, 'step': 32},
             section=browser,
             category_id=cat_id
         ).info('Size in pixels the width of preview images/videos. Images retain the aspect ratio')
@@ -2807,7 +2808,7 @@ def on_ui_settings():
             default=64,
             label='Number of connections to use for downloading a model',
             component=gr.Slider,
-            component_args=lambda: {'maximum': '64', 'minimum': '1', 'step': '1'},
+            component_args=lambda: {'maximum': 64, 'minimum': 1, 'step': 1},
             section=download,
             category_id=cat_id
         ).info('Only applies to Aria2')
@@ -2859,7 +2860,7 @@ def on_ui_settings():
             default=16,
             label='Number of images to save',
             component=gr.Slider,
-            component_args=lambda: {'maximum': '64', 'minimum': '4', 'step': '2'},
+            component_args=lambda: {'maximum': 64, 'minimum': 4, 'step': 2},
             section=download,
             category_id=cat_id
         ).info('Number of images to save when using the Save Images button or when Automatically save all images is enabled')
