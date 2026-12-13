@@ -1080,7 +1080,7 @@ def update_mode_page_html(content_type_filter, base_filter, tile_count, current_
         )
 
         cards_html.append(f'''<figure class="civmodelcard update-mode-card" data-model-id="{model_id}" data-family="{fam_up}">
-  <div class="checkbox-container">
+  <div class="civ-checkbox-container">
     <input type="checkbox" class="model-checkbox" id="{chk_id}" onchange="multi_model_select('{model_str}', '{model_type}', this.checked, this); syncUpdateBtn()">
     <label for="{chk_id}" class="custom-checkbox"><span class="checkbox-checkmark"></span></label>
   </div>
@@ -1486,7 +1486,7 @@ def model_list_html(json_data, target='', *, direct_url=False, base_filter=None)
                 f'<path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/>'
                 f'</svg>'
                 f'</button>'
-                f'<div class="checkbox-container">'
+                f'<div class="civ-checkbox-container">'
                 f'<input type="checkbox" class="model-checkbox"{local_checkbox_attr} id="{checkbox_id}" '
                 f'onchange="multi_model_select(\'{model_string}\', \'{item["type"]}\', this.checked, this)">'
                 f'<label for="{checkbox_id}" class="custom-checkbox">'
@@ -1498,7 +1498,7 @@ def model_list_html(json_data, target='', *, direct_url=False, base_filter=None)
         else:
             # Non-installed: checkbox for batch download
             card_html += (
-                f'<div class="checkbox-container">'
+                f'<div class="civ-checkbox-container">'
                 f'<input type="checkbox" class="model-checkbox"{local_checkbox_attr} id="{checkbox_id}" '
                 f'onchange="multi_model_select(\'{model_string}\', \'{item["type"]}\', this.checked, this)">'
                 f'<label for="{checkbox_id}" class="custom-checkbox">'

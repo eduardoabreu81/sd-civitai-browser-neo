@@ -182,7 +182,7 @@
    so the checkbox drew on top of its neighbours instead of stacking under the delete
    button — the reason Local cards looked different from Browser ones. Sizing it to
    the checkbox also gives clicks a real, predictable hit area. */
-.checkbox-container {
+.civ-checkbox-container {
     position: relative;
     pointer-events: auto;
     width: 22px;
@@ -211,7 +211,7 @@
     top: auto;
     right: auto;
 }
-.outdated-card-actions .checkbox-container {
+.outdated-card-actions .civ-checkbox-container {
     position: relative;
 }
 
