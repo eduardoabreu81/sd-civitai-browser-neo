@@ -8,7 +8,7 @@
 
 [![Forge Neo](https://img.shields.io/badge/Forge-Neo-blue)](https://github.com/Haoming02/sd-webui-forge-classic/tree/neo)
 [![Gradio](https://img.shields.io/badge/Gradio-4.40.0-orange)](https://gradio.app/)
-[![Version](https://img.shields.io/badge/Version-1.2.0-brightgreen)](https://github.com/eduardoabreu81/sd-civitai-browser-neo/wiki/Changelog)
+[![Version](https://img.shields.io/badge/Version-1.2.1-brightgreen)](https://github.com/eduardoabreu81/sd-civitai-browser-neo/wiki/Changelog)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Wiki](https://img.shields.io/badge/📖-Wiki-blueviolet)](https://github.com/eduardoabreu81/sd-civitai-browser-neo/wiki)
 
@@ -34,6 +34,11 @@ Browse, download, and manage your model library directly inside Forge Neo — mu
 ---
 
 ## 🆕 What's New
+
+### v1.2.1 — reForge And Download Errors
+
+- **Runs on reForge (Gradio 6)** - the extension no longer stops the WebUI from starting there, the CivitAI Browser Neo tab shows up and searches load their cards; Forge Neo is unchanged
+- **The real reason a download is refused** - when a creator disabled downloads on a file, CivitAI's own message is shown instead of a false "missing API key"
 
 ### v1.2.0 — Organization Reads the File
 
