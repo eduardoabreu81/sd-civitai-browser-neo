@@ -20,7 +20,7 @@
 Browse, download, and manage your model library directly inside Forge Neo — multi-source discovery, a self-contained Local Models tab, LoRA categorization, auto-organization, disk usage dashboard, creator management, and support for all modern architectures (FLUX, Wan, Qwen, Krea 2, Pony, Illustrious, and more).
 
 > [!Important]
-> This extension runs on **[Forge Neo](https://github.com/Haoming02/sd-webui-forge-classic/tree/neo)** (Gradio 4) and **[reForge](https://github.com/Panchovix/stable-diffusion-webui-reForge)** (Gradio 6). For Forge Classic or Automatic1111, use the [anxety-solo fork](https://github.com/anxety-solo/sd-civitai-browser-plus) instead.
+> This extension runs on **[Forge Neo](https://github.com/Haoming02/sd-webui-forge-classic/tree/neo)** (Gradio 4) and **[reForge](https://github.com/Panchovix/stable-diffusion-webui-reForge)** (Gradio 6). For Forge Classic or Automatic1111, use [sd-civitai-browser-ex](https://github.com/eduardoabreu81/sd-civitai-browser-ex) instead.
 
 ---
 
