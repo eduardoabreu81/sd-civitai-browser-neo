@@ -57,7 +57,7 @@ Browse, download, and manage your model library directly inside Forge Neo — mu
 
 The v1.0.x releases (early-access check per version, video previews, safer updates and more) are in the full changelog.
 
-📖 **[Full changelog](https://github.com/eduardoabreu81/sd-civitai-browser-neo/wiki/Changelog)** — every release back to v0.1.0 · **[Roadmap](https://github.com/eduardoabreu81/sd-civitai-browser-neo/wiki/Roadmap)** — what's planned for v1.2.0
+📖 **[Full changelog](https://github.com/eduardoabreu81/sd-civitai-browser-neo/wiki/Changelog)** — every release back to v0.1.0
 
 ---
 
@@ -185,7 +185,7 @@ Everything lives on the **[Wiki](https://github.com/eduardoabreu81/sd-civitai-br
 | **Getting started** | [Installation](https://github.com/eduardoabreu81/sd-civitai-browser-neo/wiki/Installation) · [Settings Reference](https://github.com/eduardoabreu81/sd-civitai-browser-neo/wiki/Settings-Reference) · [Supported Model Types](https://github.com/eduardoabreu81/sd-civitai-browser-neo/wiki/Supported-Model-Types) |
 | **Features** | [Browser Sources](https://github.com/eduardoabreu81/sd-civitai-browser-neo/wiki/Feature-Browser-Sources) · [Local Models](https://github.com/eduardoabreu81/sd-civitai-browser-neo/wiki/Feature-Local-Models) · [LoraDex](https://github.com/eduardoabreu81/sd-civitai-browser-neo/wiki/Feature-LoraDex) · [Downloads & Previews](https://github.com/eduardoabreu81/sd-civitai-browser-neo/wiki/Feature-Downloads) · [Auto-Organization](https://github.com/eduardoabreu81/sd-civitai-browser-neo/wiki/Feature-Auto-Organization) |
 | | [Metadata Maintenance](https://github.com/eduardoabreu81/sd-civitai-browser-neo/wiki/Feature-Metadata-Maintenance) · [Paid vs. Early Access](https://github.com/eduardoabreu81/sd-civitai-browser-neo/wiki/Feature-Paid-vs-Early-Access) · [Native Extra Networks Cards](https://github.com/eduardoabreu81/sd-civitai-browser-neo/wiki/Feature-Native-Cards) · [Model Info & txt2img](https://github.com/eduardoabreu81/sd-civitai-browser-neo/wiki/Feature-Model-Info) · [Dashboard](https://github.com/eduardoabreu81/sd-civitai-browser-neo/wiki/Feature-Dashboard) |
-| **Release** | [Changelog](https://github.com/eduardoabreu81/sd-civitai-browser-neo/wiki/Changelog) · [Roadmap](https://github.com/eduardoabreu81/sd-civitai-browser-neo/wiki/Roadmap) · [Known Issues](https://github.com/eduardoabreu81/sd-civitai-browser-neo/wiki/Known-Issues) |
+| **Release** | [Changelog](https://github.com/eduardoabreu81/sd-civitai-browser-neo/wiki/Changelog) · [Known Issues](https://github.com/eduardoabreu81/sd-civitai-browser-neo/wiki/Known-Issues) |
 
 ---
 
