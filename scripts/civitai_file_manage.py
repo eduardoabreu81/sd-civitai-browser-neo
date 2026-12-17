@@ -7685,8 +7685,8 @@ def _build_lora_dex_table(items, page, page_size):
                 f'<span class="loradex-suggested-badge{conf_class}" title="{html.escape(title, quote=True)}">🤖</span>'
             )
         preview = item.get('preview_path', '')
-        # Gradio serves local files via ./file=<path>; normalize separators to forward slashes.
-        preview_url = './file=' + preview.replace('\\', '/') if preview else ''
+        # Gradio serves local files by path; normalize separators to forward slashes.
+        preview_url = gl.FILE_ROUTE + preview.replace('\\', '/') if preview else ''
         preview_html = (
             f'<img class="loradex-thumb" src="{preview_url}" '
             f'onmouseenter="loradexHoverZoom(event, this.src)" onmouseleave="loradexHideZoom()">'

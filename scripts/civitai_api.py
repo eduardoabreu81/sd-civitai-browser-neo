@@ -1267,7 +1267,7 @@ def model_list_html(json_data, target='', *, direct_url=False, base_filter=None)
                 imgtag = f'<img src="{image_url}"></img>'
         else:
             # Try PNG first, then fallback to JPEG if PNG does not exist
-            imgtag = '<img src="./file=html/card-no-preview.png" onerror="this.onerror=null;this.src=\'./file=html/card-no-preview.jpg\';"></img>'
+            imgtag = f'<img src="{gl.FILE_ROUTE}html/card-no-preview.png" onerror="this.onerror=null;this.src=\'{gl.FILE_ROUTE}html/card-no-preview.jpg\';"></img>'
 
         # Install status - check if model is installed and whether it's outdated.
         # Strategy (unified with version_match): group by the reliable `baseModel`

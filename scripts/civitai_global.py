@@ -2,6 +2,8 @@ import warnings, os, json
 from urllib3.exceptions import InsecureRequestWarning
 from datetime import datetime
 
+import gradio as gr
+
 # === WebUI imports ===
 from modules.shared import opts
 
@@ -18,6 +20,13 @@ class Colors:
     RESET   = '\033[0m'
 
 
+def _file_route():
+    """Where the page reads local files: Gradio 6 serves them under its API prefix, Gradio 4 at the root."""
+    prefix = getattr(getattr(gr, 'route_utils', None), 'API_PREFIX', '').strip('/')
+    return f'./{prefix}/file=' if prefix else './file='
+
+
+FILE_ROUTE = _file_route()
 do_debug_print = getattr(opts, 'civitai_debug_prints', False)
 def init():
     warnings.simplefilter('ignore', InsecureRequestWarning)
