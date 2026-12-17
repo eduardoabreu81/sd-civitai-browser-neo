@@ -9,7 +9,7 @@
 [![Forge Neo](https://img.shields.io/badge/Forge-Neo-blue)](https://github.com/Haoming02/sd-webui-forge-classic/tree/neo)
 [![reForge](https://img.shields.io/badge/reForge-Gradio_6-blue)](https://github.com/Panchovix/stable-diffusion-webui-reForge)
 [![Gradio](https://img.shields.io/badge/Gradio-4.40_%7C_6-orange)](https://gradio.app/)
-[![Version](https://img.shields.io/badge/Version-1.2.2-brightgreen)](https://github.com/eduardoabreu81/sd-civitai-browser-neo/wiki/Changelog)
+[![Version](https://img.shields.io/badge/Version-1.2.3-brightgreen)](https://github.com/eduardoabreu81/sd-civitai-browser-neo/wiki/Changelog)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Wiki](https://img.shields.io/badge/📖-Wiki-blueviolet)](https://github.com/eduardoabreu81/sd-civitai-browser-neo/wiki)
 
@@ -36,24 +36,9 @@ Browse, download, and manage your model library directly inside Forge Neo — mu
 
 ## 🆕 What's New
 
-### v1.2.2 — Settings Checkboxes On reForge
+### v1.2.3 — No Stray Text Boxes On Gradio 6
 
-- **Settings look right on reForge (Gradio 6)** - with the extension installed, every checkbox in Settings had its label squeezed into a narrow column, including other extensions' options; the labels are full width again and the cards' checkboxes are unchanged
-
-### v1.2.1 — reForge And Download Errors
-
-- **Runs on reForge (Gradio 6)** - the extension no longer stops the WebUI from starting there, the CivitAI Browser Neo tab shows up and searches load their cards; Forge Neo is unchanged
-- **The real reason a download is refused** - when a creator disabled downloads on a file, CivitAI's own message is shown instead of a false "missing API key"
-
-### v1.2.0 — Organization Reads the File
-
-- **Validate Organization checks the file itself** — it used to trust CivitAI's base-model label alone, so it proposed moving Anima LoRAs listed as Krea 2 or Illustrious, renaming your `Fibo2/` and `Flux3/` folders to `Fibo/` and `Flux.3/`, and sending a FIBO 2 file listed as "Other" to `Other/`. It now reads the safetensors header: when the file and the label disagree, the file wins, files without metadata are organized by their header, an existing folder of the same family is reused instead of a new one, and "Other" never pulls a file out of its family folder. Text encoders are left out of base-model organization
-- **Which files CivArchive does not know** — the Organization scan summary lists the files not found on CivArchive (and the ones that failed), relative to your models folder, instead of only counting them
-- **Readable content types** — the content-type pickers in the Browser, Local Models, Organization and Dashboard show *Embedding*, *Text Encoder*, *CLIP Vision*... instead of CivitAI's type ids; saved defaults keep working
-- **Update selected stays in the filter** — in the Local tab filtered to one base model, **Update selected** only updates that family; before, it queued the newest version of every family the model was installed for, re-downloading current ones
-- **An update for one family is no longer hidden by another** — a model installed for two families (Anima and MOSS Image, for example) turned green as soon as one was current; each family is now checked, and an active base-model filter limits the check to the families you selected
-- **Fixed re-uploads show as updates** — a creator's fixed version uploaded under the same file name was taken for the installed one; the card now matches versions by their ID or hash, and the file name only for old installs without that information
-- **Send to txt2img switches tabs again** — from the Browser tab it filled the prompt but stayed on the Browser; it now opens txt2img's Generation tab and scrolls to the prompt. Pictures made in ComfyUI no longer paste their whole workflow into the parameters, which took up to 5 seconds
+- **No more empty text boxes under the tab** - on reForge, four boxes labelled "Textbox" that should be hidden showed up at the bottom of the CivitAI Browser Neo tab
 
 The v1.0.x releases (early-access check per version, video previews, safer updates and more) are in the full changelog.
 
