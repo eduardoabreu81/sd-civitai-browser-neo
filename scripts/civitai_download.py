@@ -472,6 +472,20 @@ def _unique_queue_filename(install_path, filename, version_name):
     return _api.unique_download_filename(install_path, filename, version_name, queued)
 
 
+def _adds_file_to_installed_version(version_id, file_sha256, installed_index):
+    """True when the queued file belongs to a version that is already installed but
+    is not itself on disk: one version can ship several files (two training epochs,
+    fp16 and fp8...), and downloading one more of them must not replace the one the
+    user already has."""
+    if not installed_index or version_id is None or not file_sha256:
+        return False
+    try:
+        installed_version = int(version_id) in installed_index.get('ver_ids', set())
+    except (TypeError, ValueError):
+        return False
+    return installed_version and str(file_sha256).upper() not in installed_index.get('hashes', set())
+
+
 def selected_to_queue(model_list, subfolder, download_start, create_json, current_html, forced_version_ids=None, keep_installed=False, origin='browser', base_filter=None, forced_file_labels=None, forced_file_names=None, extra_version_ids=None, extras_only=False):
     """Enqueue models for download.
 
@@ -684,9 +698,11 @@ def selected_to_queue(model_list, subfolder, download_start, create_json, curren
             # installed file of the SAME baseModel counts as the old version; anything we
             # cannot classify is kept.
             old_file_path = None
-            if is_extra:
+            if is_extra or _adds_file_to_installed_version(version_id, model_sha256, _batch_index):
                 # An extra version is an addition, never an update: keep whatever
-                # is installed and never overwrite a same-named file.
+                # is installed and never overwrite a same-named file. The same goes for
+                # another file of a version that is already installed (e.g. a second
+                # training epoch): it sits next to the installed file, never replaces it.
                 model_filename = _unique_queue_filename(install_path, model_filename, version_name)
             elif not keep_installed and output_basemodel:
                 if gl.update_items:

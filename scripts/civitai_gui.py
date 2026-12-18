@@ -1148,6 +1148,32 @@ def on_ui_tabs():
             (html, tags_u, base_model_u, _dl, _img, _del, _flist,
              model_filename_u, _url, model_id_u, current_sha256_u, _ip, _sf) = info
 
+            # "Download selected version" only makes sense for a version that is NOT the
+            # one installed (the dropdown marks installed versions with '[Installed]'),
+            # or for a file of that version that is not on disk yet: one version can ship
+            # several files (two training epochs, fp16 and fp8...).
+            is_installed_ver = '[Installed]' in str(chosen or '')
+            selected_file_on_disk = is_installed_ver
+            _stamp_paths = (_panel_item.get('_local_paths') or []) if _panel_item else []
+            _ver_name = _api.strip_version_suffixes(chosen) if chosen else None
+            _ver = next((v for v in (_panel_item or {}).get('modelVersions', [])
+                         if v.get('name') == _ver_name), None)
+            _choices = _flist.get('choices') if isinstance(_flist, dict) else None
+            if is_installed_ver and _ver and _stamp_paths and _choices:
+                _files = _ver.get('files') or []
+                _on_disk = _api.installed_version_files(_files, _stamp_paths)
+                if _on_disk:
+                    _shown = _api.find_file_by_label(_files, _flist.get('value'))
+                    if not any(_shown is f for f in _on_disk):
+                        # Start the File dropdown on the installed file, not the primary one.
+                        _inst = _on_disk[0]
+                        _labels = _api.file_choice_labels(_files)
+                        _idx = next(i for i, f in enumerate(_files) if f is _inst)
+                        _flist = gr.update(choices=_choices, value=_labels[_idx], interactive=True)
+                        model_filename_u = gr.update(value=_api.cleaned_name(_inst.get('name')), interactive=True)
+                        current_sha256_u = gr.update(
+                            value=_api.normalize_sha256((_inst.get('hashes') or {}).get('SHA256')))
+
             fname = model_filename_u.get('value') if isinstance(model_filename_u, dict) else None
             base_name = os.path.splitext(fname)[0] if fname else (model_name or '')
 
@@ -1167,10 +1193,6 @@ def on_ui_tabs():
             _item = next((it for it in _items if str(it.get('id')) == str(model_id)), None)
             is_partial = bool(_item and _item.get('partial'))
 
-            # "Download selected version" only makes sense for a version that is NOT the
-            # one installed (the dropdown marks installed versions with '[Installed]').
-            is_installed_ver = '[Installed]' in str(chosen or '')
-
             version_out = (model_versions if model_versions else gr.update()) if set_version else gr.update()
 
             return (
@@ -1188,7 +1210,7 @@ def on_ui_tabs():
                 tags_u,                                                 # local_trained_tags
                 gr.update(interactive=has_tags, visible=has_tags),      # local_send_tags_btn
                 gr.update(value=model_string),                          # local_model_string
-                gr.update(interactive=not is_local_only and not is_partial and not is_installed_ver),  # local_download_version_btn
+                gr.update(interactive=not is_local_only and not is_partial and not selected_file_on_disk),  # local_download_version_btn
             )
 
         def update_local_model_info(input):
@@ -1204,12 +1226,15 @@ def on_ui_tabs():
             return _build_local_panel(model_string, model_version, set_version=False)
 
         def update_local_file_info(model_string, model_version, file_label):
-            """File dropdown change → update filename/SHA256/model_id for the selected file."""
+            """File dropdown change → update filename/SHA256/model_id for the selected file,
+            and offer "Download selected version" when that file is not on disk (another
+            file of the installed version, e.g. a second training epoch)."""
             if not model_string or not model_version or not file_label:
                 return (
                     gr.update(value=None),
                     gr.update(value=None),
                     gr.update(value=None),
+                    gr.update(),
                 )
             info = _api.update_file_info(
                 model_string,
@@ -1218,10 +1243,22 @@ def on_ui_tabs():
                 json_input=gl.local_json_data
             )
             filename_update, _, model_id_update, sha256_update = info[:4]
+            delete_update = info[5] if len(info) > 5 else {}
+            file_on_disk = bool(isinstance(delete_update, dict) and delete_update.get('interactive'))
+            _, model_id = _api.extract_model_info(model_string)
+            items = gl.local_json_data.get('items', []) if isinstance(gl.local_json_data, dict) else []
+            item = next((it for it in items if str(it.get('id')) == str(model_id)), None)
+            try:
+                is_local_only = int(model_id) < 0
+            except (TypeError, ValueError):
+                is_local_only = False
+            can_download = (item is not None and not is_local_only and not item.get('partial')
+                            and not file_on_disk)
             return (
                 filename_update,  # local_filename
                 sha256_update,    # local_sha256
                 model_id_update,  # local_model_id
+                gr.update(interactive=can_download),  # local_download_version_btn
             )
 
         def trigger_local_update(model_id_value, installed_sha=''):
@@ -1406,7 +1443,7 @@ def on_ui_tabs():
         local_file_list.input(
             fn=update_local_file_info,
             inputs=[local_model_string, local_version, local_file_list],
-            outputs=[local_filename, local_sha256, local_model_id],
+            outputs=[local_filename, local_sha256, local_model_id, local_download_version_btn],
             show_progress='hidden'
         )
 

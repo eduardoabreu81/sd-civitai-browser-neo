@@ -2376,6 +2376,30 @@ def file_choice_labels(files):
     return labels
 
 
+def installed_version_files(files, installed_paths):
+    """Return the files of a version that are on disk, judged only from the known
+    installed paths (no tree walk): a sidecar SHA256 match, or the same file name."""
+    names, shas = set(), set()
+    for path in installed_paths or []:
+        names.add(os.path.basename(path).lower())
+        sidecar = os.path.splitext(path)[0] + '.json'
+        try:
+            if os.path.exists(sidecar):
+                with open(sidecar, 'r', encoding='utf-8') as f:
+                    data = json.load(f)
+                sha = normalize_sha256(data.get('sha256')) if isinstance(data, dict) else None
+                if sha:
+                    shas.add(sha)
+        except Exception as e:
+            debug_print(f"[Local installed-file] {sidecar}: {e}")
+    found = []
+    for file in files or []:
+        sha = normalize_sha256((file.get('hashes') or {}).get('SHA256'))
+        if (sha and sha in shas) or (file.get('name') or '').lower() in names:
+            found.append(file)
+    return found
+
+
 def find_file_by_label(files, label):
     """Return the file whose file_choice_labels() entry equals ``label``, or None."""
     if not label:
