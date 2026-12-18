@@ -73,7 +73,7 @@ class TestUpdateFileInfoAutoOrganize(_AutoOrganizeCase):
 
     def install_path_and_subfolder(self):
         with mock.patch.object(self.api, 'contenttype_folder', return_value=self.model_folder):
-            result = self.api.update_file_info('Cool (42)', 'v1', 'Full SafeTensor fp16 (1 MB)', self.api_data)
+            result = self.api.update_file_info('Cool (42)', 'v1', 'cool.safetensors (Full SafeTensor fp16, 1 MB)', self.api_data)
         return result[6]['value'], result[7]['value']
 
     def test_auto_organize_keeps_the_base_model_subfolder(self):

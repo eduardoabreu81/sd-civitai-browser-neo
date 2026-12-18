@@ -585,17 +585,7 @@ def selected_to_queue(model_list, subfolder, download_start, create_json, curren
 
             forced_label = None if is_extra else (forced_file_labels or {}).get(str(model_id))
             if forced_label and files:
-                for f in files:
-                    f_metadata = f.get('metadata') or {}
-                    f_size = f_metadata.get('size', 'Unknown')
-                    f_format = f_metadata.get('format') or f.get('format') or 'Unknown'
-                    f_fp = f_metadata.get('fp', 'Unknown')
-                    f_size_kb = _api._file_size_kb(f)
-                    f_size_b = f_size_kb * 1024
-                    f_filesize = convert_size(f_size_b)
-                    if f"{f_size} {f_format} {f_fp} ({f_filesize})" == forced_label:
-                        chosen_file = f
-                        break
+                chosen_file = _api.find_file_by_label(files, forced_label)
 
             if not chosen_file:
                 chosen_file = next((f for f in files if f.get('primary', False)), None)

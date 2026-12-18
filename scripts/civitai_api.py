@@ -2349,6 +2349,43 @@ def _file_size_kb(file_info):
     except (TypeError, ValueError):
         return 0
 
+
+def file_choice_labels(files):
+    """Return the File dropdown label of each file of a version, in order.
+
+    The label leads with the file name: a version can carry several files with the
+    same format, precision and size (e.g. two training epochs), and a label built
+    only from those would be identical for all of them. Duplicate labels get a
+    ' #N' suffix so every file stays selectable.
+    """
+    labels = []
+    for file in files or []:
+        meta = file.get('metadata') or {}
+        details = ' '.join(
+            str(part) for part in (meta.get('size'), meta.get('format') or file.get('format'), meta.get('fp'))
+            if part and str(part) != 'Unknown'
+        )
+        filesize = _download.convert_size(_file_size_kb(file) * 1024)
+        name = file.get('name') or 'Unnamed file'
+        base = f"{name} ({details}, {filesize})" if details else f"{name} ({filesize})"
+        label, n = base, 2
+        while label in labels:
+            label = f"{base} #{n}"
+            n += 1
+        labels.append(label)
+    return labels
+
+
+def find_file_by_label(files, label):
+    """Return the file whose file_choice_labels() entry equals ``label``, or None."""
+    if not label:
+        return None
+    for file, file_label in zip(files or [], file_choice_labels(files)):
+        if file_label == label:
+            return file
+    return None
+
+
 def update_model_info(model_string=None, model_version=None, only_html=False, input_id=None, json_input=None, from_preview=False, prefer_cached_images=False):
     video_playback = getattr(opts, 'video_playback', True)
     meta_btn = getattr(opts, 'individual_meta_btn', True)
@@ -2471,25 +2508,23 @@ def update_model_info(model_string=None, model_version=None, only_html=False, in
                 if selected_version['baseModel']:
                     output_basemodel = selected_version['baseModel']
                 selected_file_info = None
-                for file in selected_version['files']:
+                version_files = selected_version['files']
+                for file, unique_file_name in zip(version_files, file_choice_labels(version_files)):
                     dl_dict[file['name']] = file['downloadUrl']
 
                     if not model_filename:
                         model_filename = file['name']
+                        default_file = unique_file_name
                         selected_file_info = file
                         dl_url = file['downloadUrl']
                         gl.json_info = item
                         sha256_value = normalize_sha256(file['hashes'].get('SHA256')) or 'Unknown'
 
                     file_metadata = file.get('metadata') or {}
-                    size = file_metadata.get('size', 'Unknown')
                     format = file_metadata.get('format') or file.get('format') or 'Unknown'
-                    fp = file_metadata.get('fp', 'Unknown')
                     size_kb = _file_size_kb(file)
                     size_bytes = size_kb * 1024
-                    filesize = _download.convert_size(size_bytes)
 
-                    unique_file_name = f"{size} {format} {fp} ({filesize})"
                     is_primary = file.get('primary', False)
                     file_list.append(unique_file_name)
                     file_dict.append({
@@ -3218,7 +3253,6 @@ def _same_name_is_other_version(root, filename, version_id, sha256):
 
 
 def update_file_info(model_string, model_version, selected_file_label, json_input=None):
-    file_list = []
     is_LORA = False
     embed_check = False
     model_name = None
@@ -3237,32 +3271,24 @@ def update_file_info(model_string, model_version, selected_file_label, json_inpu
                 desc = item['description']
                 for model in item['modelVersions']:
                     if model['name'] == model_version:
-                        for file in model['files']:
-                            file_metadata = file.get('metadata') or {}
-                            size = file_metadata.get('size', 'Unknown')
-                            format = file_metadata.get('format') or file.get('format') or 'Unknown'
-                            unique_file_name = f"{size} {format}"
-                            file_list.append(unique_file_name)
-                            pass
-
-                        if is_LORA and file_list:
-                            extracted_formats = [file.split(' ')[1] for file in file_list]
+                        if is_LORA and model['files']:
+                            extracted_formats = [
+                                (file.get('metadata') or {}).get('format') or file.get('format') or 'Unknown'
+                                for file in model['files']
+                            ]
                             if 'SafeTensor' in extracted_formats and 'PickleTensor' in extracted_formats:
                                 embed_check = True
 
+                        selected_file = find_file_by_label(model['files'], selected_file_label)
                         for file in model['files']:
                             model_id = item['id']
                             file_name = file.get('name', 'Unknown')
                             sha256 = normalize_sha256(file['hashes'].get('SHA256')) or 'Unknown'
-                            metadata = file.get('metadata', {})
-                            file_size = metadata.get('size', 'Unknown')
+                            metadata = file.get('metadata') or {}
                             file_format = metadata.get('format', 'Unknown')
-                            file_fp = metadata.get('fp', 'Unknown')
                             sizeKB = _file_size_kb(file)
-                            sizeB = sizeKB * 1024
-                            filesize = _download.convert_size(sizeB)
 
-                            if f"{file_size} {file_format} {file_fp} ({filesize})" == selected_file_label:
+                            if file is selected_file:
                                 installed = False
                                 folder_location = 'None'
                                 model_folder = os.path.join(contenttype_folder(content_type, desc))
