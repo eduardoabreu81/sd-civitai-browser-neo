@@ -9,7 +9,7 @@
 [![Forge Neo](https://img.shields.io/badge/Forge-Neo-blue)](https://github.com/Haoming02/sd-webui-forge-classic/tree/neo)
 [![reForge](https://img.shields.io/badge/reForge-Gradio_6-blue)](https://github.com/Panchovix/stable-diffusion-webui-reForge)
 [![Gradio](https://img.shields.io/badge/Gradio-4.40_%7C_6-orange)](https://gradio.app/)
-[![Version](https://img.shields.io/badge/Version-1.2.4-brightgreen)](https://github.com/eduardoabreu81/sd-civitai-browser-neo/wiki/Changelog)
+[![Version](https://img.shields.io/badge/Version-1.2.5-brightgreen)](https://github.com/eduardoabreu81/sd-civitai-browser-neo/wiki/Changelog)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Wiki](https://img.shields.io/badge/📖-Wiki-blueviolet)](https://github.com/eduardoabreu81/sd-civitai-browser-neo/wiki)
 
@@ -36,10 +36,9 @@ Browse, download, and manage your model library directly inside Forge Neo — mu
 
 ## 🆕 What's New
 
-### v1.2.4 — Same-Format Files Told Apart
+### v1.2.5 — More Files of an Installed Version
 
-- **Files of one version are told apart** - when a version ships several files with the same format, precision and size (two training epochs, for example), the File dropdown now leads with each file name, like `model-10.safetensors (SafeTensor bf16, 138.43 MB)`. Picking another file now updates the file name, download link and hash; before, every file had the same label and the second one could not be chosen.
-- **The right version in the tab** - the version shown in the CivitAI Browser Neo tab said v1.2.2 on v1.2.3.
+- **Download another file of a version you already have** - when a version ships several files (two training epochs, for example) and one of them is installed, the Local Models tab now lets you download the others. The download button follows the file picked in the File dropdown, the panel opens on the file you have, and the new file is saved next to it instead of replacing it, even with Replace installed on.
 
 The v1.0.x releases (early-access check per version, video previews, safer updates and more) are in the full changelog.
 
