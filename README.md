@@ -9,7 +9,7 @@
 [![Forge Neo](https://img.shields.io/badge/Forge-Neo-blue)](https://github.com/Haoming02/sd-webui-forge-classic/tree/neo)
 [![reForge](https://img.shields.io/badge/reForge-Gradio_6-blue)](https://github.com/Panchovix/stable-diffusion-webui-reForge)
 [![Gradio](https://img.shields.io/badge/Gradio-4.40_%7C_6-orange)](https://gradio.app/)
-[![Version](https://img.shields.io/badge/Version-1.2.6-brightgreen)](https://github.com/eduardoabreu81/sd-civitai-browser-neo/wiki/Changelog)
+[![Version](https://img.shields.io/badge/Version-1.2.7-brightgreen)](https://github.com/eduardoabreu81/sd-civitai-browser-neo/wiki/Changelog)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Wiki](https://img.shields.io/badge/📖-Wiki-blueviolet)](https://github.com/eduardoabreu81/sd-civitai-browser-neo/wiki)
 
@@ -36,10 +36,11 @@ Browse, download, and manage your model library directly inside Forge Neo — mu
 
 ## 🆕 What's New
 
-### v1.2.6 — Prompts From ComfyUI Images
+### v1.2.7 — Clickable Image Details Fixed
 
-- **Prompts for ComfyUI sample images** - some sample images made in ComfyUI reach CivitAI without a prompt in their details (only the negative, or nothing), so the card showed no prompt and no "Send to txt2img" button. The browser now reads the prompt back from the ComfyUI workflow saved with the image, so those cards show it and can send it to txt2img.
-- **Only what the image really used** - a prompt that came from a prompt file, a random wildcard or another source outside the workflow is left blank instead of guessed, and an empty negative (CFG 1 workflows) stays empty. Prompts the image already had on CivitAI are never replaced.
+- **Clicking a sample image's details works again** - clicking the Negative Prompt, CFG Scale or Clip Skip line of a sample image now sends it to txt2img as that field. Before, the value was pasted on its own, without its name, and did nothing useful.
+- **Steps, CFG and the other settings are applied** - clicking a setting line (Steps, CFG Scale, Sampler, Seed...) now changes that setting in txt2img instead of adding its text to the negative prompt.
+- **Gradio 6 WebUIs** - on WebUIs with Gradio 6, clicking a detail line and the ➕ button next to the trigger words did nothing. Both work now and take you to txt2img.
 
 The v1.0.x releases (early-access check per version, video previews, safer updates and more) are in the full changelog.
 
