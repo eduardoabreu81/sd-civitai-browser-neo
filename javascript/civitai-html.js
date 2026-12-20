@@ -1173,7 +1173,9 @@ function metaToTxt2Img(event, type, element) {
             final = prompt.value + '\n' + inf + '\n' + prompt_addon;
         }
     } else {
-        final = prompt.value + '\nNegative prompt: ' + neg_prompt.value + '\n' + inf + '\n' + _currentGenParamsPad(type);
+        // One params line: the infotext parser reads only the LAST line as
+        // parameters, so a separate "Steps: 32" line ended up in the negative.
+        final = prompt.value + '\nNegative prompt: ' + neg_prompt.value + '\n' + inf + _currentGenParamsPad(type);
     }
     genInfo_to_txt2img(final, false);
     hideCivitaiOverlay();
