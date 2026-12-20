@@ -47,6 +47,7 @@ from scripts.civitai_global import print, debug_print  # noqa: E402
 import scripts.browser_sources as _browser_sources  # noqa: E402
 from scripts.browser_sources.normalizer import expand_content_type_filter  # noqa: E402
 from scripts.organization_paths import LORA_CONTENT_TYPES  # noqa: E402
+from scripts.comfy_meta import fill_prompts_from_comfy  # noqa: E402
 
 
 gl.init()
@@ -2640,7 +2641,10 @@ def update_model_info(model_string=None, model_version=None, only_html=False, in
                 if isinstance(api_version, dict) and 'images' in api_version:
                     for idx, pic in enumerate(api_version['images']):
                         index = f"preview_{idx}" if from_preview else idx
-                        prompt_dict = pic.get('meta', {}) or {}
+                        # ComfyUI images whose prompt comes from a wildcard / file /
+                        # concat node have no 'prompt' in the meta: recover it from
+                        # the graph so the card shows it and gets "Send to txt2img".
+                        prompt_dict = fill_prompts_from_comfy(pic.get('meta', {}) or {})
                         image_url = re.sub(r'/width=\d+', f"/width={pic.get('width', '')}", pic['url'])
                         is_video = pic.get('type') == 'video'
 

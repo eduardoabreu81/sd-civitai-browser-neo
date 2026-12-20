@@ -1,0 +1,173 @@
+"""Recover positive / negative prompts from a ComfyUI graph in CivitAI image meta.
+
+CivitAI keeps the whole ComfyUI job of an image under ``meta['comfy']`` (a JSON
+string holding the API graph ``prompt`` and the editor ``workflow``). When the
+prompt text does not sit as plain text in the sampler's text-encode node (it
+comes from a string primitive, a concat node, a conditioning chain...), CivitAI
+often leaves ``prompt`` out of the meta, so the card shows no positive prompt and
+no "Send to txt2img" button. This module walks the API graph to get it back.
+
+Only text that is actually in the graph is returned. The editor ``workflow`` is
+never used: when a text widget is fed by a link, the widget keeps the last text
+typed by hand, not the text that went into the image, so it would be a guess.
+Text read at run time (a prompt file, a random wildcard pick) is not in the
+graph at all, and is left empty.
+
+Pure Python, no WebUI imports, so it can be unit tested on its own.
+"""
+
+import json
+
+# Inputs that hold prompt text in common text-encode and string nodes, best first.
+_TEXT_KEYS = (
+    'text', 'populated_text', 't5xxl', 'text_g', 'prompt', 'string', 'value',
+    'clip_l', 'text_l', 'wildcard_text', 'user_text', 'external_text',
+    'text_a', 'text_b', 'string_a', 'string_b',
+)
+# Inputs a conditioning node passes through (ConditioningCombine, FluxGuidance,
+# ControlNetApply, ConditioningSetArea...). The role ('positive' / 'negative')
+# is tried first, for nodes that carry both, like ControlNetApplyAdvanced.
+_COND_KEYS = ('conditioning', 'conditioning_to', 'conditioning_1', 'conditioning_from', 'cond')
+
+_MAX_DEPTH = 24
+
+
+def _is_link(value):
+    return (isinstance(value, list) and len(value) == 2
+            and isinstance(value[0], (str, int)) and isinstance(value[1], int))
+
+
+def _clean(text):
+    return text.strip() if isinstance(text, str) else ''
+
+
+def _load(comfy):
+    if isinstance(comfy, dict):
+        return comfy
+    if not isinstance(comfy, str) or not comfy.strip().startswith('{'):
+        return None
+    try:
+        data = json.loads(comfy)
+    except (ValueError, TypeError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+class _Graph:
+    def __init__(self, nodes):
+        self.nodes = nodes
+
+    def node(self, node_id):
+        node = self.nodes.get(str(node_id))
+        return node if isinstance(node, dict) else None
+
+    def string(self, node_id, depth=0):
+        """Text a string-producing node outputs, or None when it can't be known."""
+        node = self.node(node_id)
+        if node is None or depth > _MAX_DEPTH:
+            return None
+        inputs = node.get('inputs') or {}
+        found = None
+        for key in _TEXT_KEYS:
+            if key not in inputs:
+                continue
+            value = inputs[key]
+            if _is_link(value):
+                text = self.string(value[0], depth + 1)
+                if text is None:
+                    # One part comes from somewhere unknown (a file, a random
+                    # pick): a partial text would be wrong, so give up here.
+                    return None
+            else:
+                text = _clean(value)
+            if text and found is None:
+                found = text
+        return found
+
+    def encoded_text(self, node_id, role, depth=0):
+        """Prompt text behind a conditioning output, following pass-through nodes."""
+        node = self.node(node_id)
+        if node is None or depth > _MAX_DEPTH:
+            return None
+        inputs = node.get('inputs') or {}
+        text_keys = [k for k in _TEXT_KEYS if k in inputs]
+        if text_keys:
+            for key in text_keys:
+                value = inputs[key]
+                if isinstance(value, str) and _clean(value):
+                    return _clean(value)
+            for key in text_keys:
+                value = inputs[key]
+                if _is_link(value):
+                    text = self.string(value[0])
+                    if text:
+                        return text
+            return None
+        for key in (role,) + _COND_KEYS:
+            value = inputs.get(key)
+            if _is_link(value):
+                text = self.encoded_text(value[0], role, depth + 1)
+                if text:
+                    return text
+        return None
+
+
+def _sort_key(item):
+    node_id = item[0]
+    return (0, int(node_id)) if str(node_id).isdigit() else (1, str(node_id))
+
+
+def comfy_prompts(comfy):
+    """Return ``(positive, negative)`` recovered from CivitAI's ``meta['comfy']``.
+
+    Either may be '' when it can't be found. Accepts the JSON string or a dict.
+    """
+    data = _load(comfy)
+    if not data:
+        return '', ''
+    nodes = data.get('prompt')
+    if not isinstance(nodes, dict):
+        return '', ''
+    graph = _Graph(nodes)
+
+    positive = negative = ''
+    # The first sampler (lowest node id) is normally the base pass; a hires or
+    # refiner pass reuses the same conditioning anyway.
+    for _, node in sorted(nodes.items(), key=_sort_key):
+        if not isinstance(node, dict):
+            continue
+        inputs = node.get('inputs') or {}
+        pos_link = inputs.get('positive')
+        if not _is_link(pos_link):
+            pos_link = inputs.get('conditioning')  # BasicGuider (Flux, no negative)
+            if not _is_link(pos_link) or 'Guider' not in str(node.get('class_type', '')):
+                continue
+        neg_link = inputs.get('negative')
+        if not positive:
+            positive = graph.encoded_text(pos_link[0], 'positive') or ''
+        if not negative and _is_link(neg_link):
+            negative = graph.encoded_text(neg_link[0], 'negative') or ''
+        if positive and negative:
+            break
+    return positive, negative
+
+
+def fill_prompts_from_comfy(meta):
+    """Return ``meta`` with a missing ``prompt`` / ``negativePrompt`` filled in from
+    its ComfyUI graph. Leaves the original dict untouched; returns it as is when
+    nothing is missing or nothing can be recovered."""
+    if not isinstance(meta, dict) or not meta.get('comfy'):
+        return meta
+    if meta.get('prompt') and meta.get('negativePrompt'):
+        return meta
+    positive, negative = comfy_prompts(meta['comfy'])
+    add_positive = bool(positive and not meta.get('prompt'))
+    add_negative = bool(negative and not meta.get('negativePrompt'))
+    if not (add_positive or add_negative):
+        return meta
+    filled = dict(meta)
+    if add_positive:
+        filled['prompt'] = positive
+    if add_negative:
+        filled['negativePrompt'] = negative
+    return filled
