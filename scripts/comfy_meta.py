@@ -17,6 +17,7 @@ Pure Python, no WebUI imports, so it can be unit tested on its own.
 """
 
 import json
+import re
 
 # Inputs that hold prompt text in common text-encode and string nodes, best first.
 _TEXT_KEYS = (
@@ -27,7 +28,15 @@ _TEXT_KEYS = (
 # Inputs a conditioning node passes through (ConditioningCombine, FluxGuidance,
 # ControlNetApply, ConditioningSetArea...). The role ('positive' / 'negative')
 # is tried first, for nodes that carry both, like ControlNetApplyAdvanced.
-_COND_KEYS = ('conditioning', 'conditioning_to', 'conditioning_1', 'conditioning_from', 'cond')
+_COND_KEYS = ('conditioning', 'conditioning_to', 'conditioning_from',
+              'conditioning_1', 'conditioning_2', 'cond')
+
+# Negative text in encode nodes that output both conditionings.
+_NEG_TEXT_KEYS = ('negative_prompt', 'neg_prompt', 'text_negative')
+# String nodes whose output is assembled, not one of their inputs.
+_BUILDER_WORDS = ('builder', 'template', 'format', 'json')
+# Wildcard / dynamic-prompt syntax: __name__ or {a|b}.
+_WILDCARD = re.compile(r'__[\w./\- ]+__|\{[^{}]*\|[^{}]*\}')
 
 _MAX_DEPTH = 24
 
@@ -66,6 +75,10 @@ class _Graph:
         node = self.node(node_id)
         if node is None or depth > _MAX_DEPTH:
             return None
+        if any(word in str(node.get('class_type', '')).lower() for word in _BUILDER_WORDS):
+            # Prompt builders / formatters assemble their output from many fields
+            # (MossImagePromptBuilderKJ outputs a JSON): one field is not the prompt.
+            return None
         inputs = node.get('inputs') or {}
         found = None
         for key in _TEXT_KEYS:
@@ -82,6 +95,10 @@ class _Graph:
                 text = _clean(value)
             if text and found is None:
                 found = text
+        if found and _WILDCARD.search(found):
+            # A wildcard template (__name__, {a|b}) is expanded at run time, so
+            # the text that went into the image is not this one.
+            return None
         return found
 
     def encoded_text(self, node_id, role, depth=0):
@@ -90,7 +107,12 @@ class _Graph:
         if node is None or depth > _MAX_DEPTH:
             return None
         inputs = node.get('inputs') or {}
-        text_keys = [k for k in _TEXT_KEYS if k in inputs]
+        neg_keys = [k for k in _NEG_TEXT_KEYS if k in inputs]
+        if role == 'negative' and neg_keys:
+            # One node, two outputs (TextEncodeQwenImage21: prompt + negative_prompt).
+            text_keys = neg_keys
+        else:
+            text_keys = [k for k in _TEXT_KEYS if k in inputs]
         if text_keys:
             for key in text_keys:
                 value = inputs[key]
@@ -103,13 +125,30 @@ class _Graph:
                     if text:
                         return text
             return None
-        for key in (role,) + _COND_KEYS:
-            value = inputs.get(key)
-            if _is_link(value):
-                text = self.encoded_text(value[0], role, depth + 1)
-                if text:
-                    return text
-        return None
+        class_type = str(node.get('class_type', ''))
+        if 'ZeroOut' in class_type:
+            # ConditioningZeroOut: an empty negative built from the positive. Its
+            # input is the positive prompt, which must not show up as the negative.
+            return None
+        if _is_link(inputs.get(role)):
+            # Nodes that carry both roles (ControlNetApplyAdvanced...): follow ours.
+            return self.encoded_text(inputs[role][0], role, depth + 1)
+        links = [inputs[k] for k in _COND_KEYS if _is_link(inputs.get(k))]
+        if not links:
+            return None
+        if len(links) == 1:
+            return self.encoded_text(links[0][0], role, depth + 1)
+        # Several conditionings joined (Concat / Combine / Average): every part
+        # must be known, or the result would be half a prompt. Written in A1111
+        # terms: Concat appends a chunk (BREAK), Combine adds a prompt (AND).
+        parts = []
+        for link in links:
+            text = self.encoded_text(link[0], role, depth + 1)
+            if not text:
+                return None
+            parts.append(text)
+        joiner = '\nBREAK\n' if 'Concat' in class_type else '\nAND\n'
+        return joiner.join(parts)
 
 
 def _sort_key(item):
@@ -137,6 +176,10 @@ def comfy_prompts(comfy):
         if not isinstance(node, dict):
             continue
         inputs = node.get('inputs') or {}
+        if not _is_link(inputs.get('model')):
+            # Every real sampler / guider has a model. One without it is a leftover
+            # in the export (it can't have run), often wired to another prompt.
+            continue
         pos_link = inputs.get('positive')
         if not _is_link(pos_link):
             pos_link = inputs.get('conditioning')  # BasicGuider (Flux, no negative)
@@ -149,6 +192,9 @@ def comfy_prompts(comfy):
             negative = graph.encoded_text(neg_link[0], 'negative') or ''
         if positive and negative:
             break
+    if negative == positive:
+        # Positive wired into the negative too (CFG 1 workflows): no real negative.
+        negative = ''
     return positive, negative
 
 

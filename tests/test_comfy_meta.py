@@ -76,6 +76,89 @@ class TestComfyPrompts(unittest.TestCase):
         }
         self.assertEqual(comfy_prompts({'prompt': graph}), ('', 'blurry'))
 
+    def test_zero_out_negative_is_empty(self):
+        # Flux/Krea style: the negative is the positive run through ConditioningZeroOut.
+        graph = {
+            '6': _encode('a man at a mirror'),
+            '68': {'class_type': 'ConditioningZeroOut', 'inputs': {'conditioning': ['6', 0]}},
+            '40': {'class_type': 'CFGGuider', 'inputs': {
+                'cfg': 1.0, 'model': ['1', 0], 'positive': ['6', 0], 'negative': ['68', 0]}},
+        }
+        self.assertEqual(comfy_prompts({'prompt': graph}), ('a man at a mirror', ''))
+
+    def test_positive_wired_into_negative(self):
+        graph = {'2': _encode('a cat'), '5': _sampler(pos='2', neg='2')}
+        self.assertEqual(comfy_prompts({'prompt': graph}), ('a cat', ''))
+
+    def test_concat_with_unknown_part_gives_up(self):
+        graph = {
+            '48': _encode('masterpiece, best quality'), '12': _encode('worst quality'),
+            '55': {'class_type': 'SomePromptUINode', 'inputs': {'clip': ['1', 1]}},
+            '49': {'class_type': 'ConditioningConcat', 'inputs': {
+                'conditioning_to': ['55', 1], 'conditioning_from': ['48', 0]}},
+            '19': _sampler(pos='49', neg='12'),
+        }
+        self.assertEqual(comfy_prompts({'prompt': graph}), ('', 'worst quality'))
+
+    def test_concat_and_combine_join_all_parts(self):
+        graph = {
+            '2': _encode('a cat'), '3': _encode('in the rain'), '4': _encode('blurry'),
+            '7': {'class_type': 'ConditioningConcat', 'inputs': {
+                'conditioning_to': ['2', 0], 'conditioning_from': ['3', 0]}},
+            '5': _sampler(pos='7', neg='4'),
+        }
+        self.assertEqual(comfy_prompts({'prompt': graph})[0], 'a cat\nBREAK\nin the rain')
+        graph['7']['class_type'] = 'ConditioningCombine'
+        graph['7']['inputs'] = {'conditioning_1': ['2', 0], 'conditioning_2': ['3', 0]}
+        self.assertEqual(comfy_prompts({'prompt': graph})[0], 'a cat\nAND\nin the rain')
+
+    def test_encode_node_with_two_outputs(self):
+        graph = {
+            '471': {'class_type': 'TextEncodeQwenImage21', 'inputs': {
+                'prompt': 'a baltic girl', 'negative_prompt': 'lowres', 'clip': ['1', 0]}},
+            '478': {'class_type': 'KSampler', 'inputs': {
+                'model': ['1', 0], 'positive': ['471', 0], 'negative': ['471', 1]}},
+        }
+        self.assertEqual(comfy_prompts({'prompt': graph}), ('a baltic girl', 'lowres'))
+        graph['471']['inputs']['negative_prompt'] = ''
+        self.assertEqual(comfy_prompts({'prompt': graph}), ('a baltic girl', ''))
+
+    def test_wildcard_template_is_not_the_prompt(self):
+        graph = {
+            '2': {'class_type': 'Wildcard Processor', 'inputs': {
+                'prompt': '__my/look-randomizer__\n\nLookDaal', 'seed': ['64', 0]}},
+            '8': _encode(['2', 0]), '9': _encode('ugly'), '12': _sampler(pos='8', neg='9'),
+        }
+        self.assertEqual(comfy_prompts({'prompt': graph}), ('', 'ugly'))
+        graph['2']['inputs']['prompt'] = 'a {red|blue} car'
+        self.assertEqual(comfy_prompts({'prompt': graph}), ('', 'ugly'))
+        # The processed output of Impact's wildcard node is the real text.
+        graph['2'] = {'class_type': 'ImpactWildcardProcessor', 'inputs': {
+            'wildcard_text': '__colors__ car', 'populated_text': 'a green car'}}
+        self.assertEqual(comfy_prompts({'prompt': graph}), ('a green car', 'ugly'))
+
+    def test_leftover_sampler_without_model_is_skipped(self):
+        # Real export: KSampler 16 has only a positive link (no model, no latent),
+        # so it never ran; the image came from SamplerCustom 63.
+        graph = {
+            '4': _encode('full prompt that made the image'), '5': _encode(''),
+            '101': {'class_type': 'TextEncodeMOSSImageVision', 'inputs': {
+                'prompt': 'just a style line', 'negative_prompt': '', 'clip': ['31', 0]}},
+            '16': {'class_type': 'KSampler', 'inputs': {'seed': 1, 'positive': ['101', 0]}},
+            '63': {'class_type': 'SamplerCustom', 'inputs': {
+                'model': ['33', 0], 'positive': ['4', 0], 'negative': ['5', 0]}},
+        }
+        self.assertEqual(comfy_prompts({'prompt': graph}), ('full prompt that made the image', ''))
+
+    def test_prompt_builder_output_is_unknown(self):
+        graph = {
+            '54': {'class_type': 'MossImagePromptBuilderKJ', 'inputs': {
+                'prompt': 'left hand forming a triangle', 'meta': '2D anime illustration',
+                'canvas': 'single', 'output_format': 'compact'}},
+            '5': _encode(['54', 0]), '6': _encode('worst quality'), '20': _sampler(pos='5', neg='6'),
+        }
+        self.assertEqual(comfy_prompts({'prompt': graph}), ('', 'worst quality'))
+
     def test_bad_input(self):
         for value in (None, '', 'not json', '[1, 2]', '{"prompt": 3}', 42):
             self.assertEqual(comfy_prompts(value), ('', ''))
@@ -84,7 +167,7 @@ class TestComfyPrompts(unittest.TestCase):
         # ComfyUI writes bare NaN into "is_changed"; json.loads accepts it.
         raw = ('{"prompt": {"2": {"class_type": "CLIPTextEncode", "inputs": {"text": "a cat"}, '
                '"is_changed": [NaN]}, "5": {"class_type": "KSampler", "inputs": '
-               '{"positive": ["2", 0], "negative": ["2", 0]}}}}')
+               '{"model": ["1", 0], "positive": ["2", 0], "negative": ["2", 0]}}}}')
         self.assertEqual(comfy_prompts(raw)[0], 'a cat')
 
 
