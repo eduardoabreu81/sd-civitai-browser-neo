@@ -1104,6 +1104,14 @@ function metaToTxt2Img(event, type, element) {
     } else {
         inf = input + ', ';
     }
+    // The card shows "Negative Prompt", "CFG Scale", "Clip Skip"; match the label
+    // without case so those rows are not pasted as a bare, unlabelled value.
+    const META_LABELS = {
+        'prompt': 'Prompt', 'negative prompt': 'Negative prompt', 'seed': 'Seed',
+        'size': 'Size', 'model': 'Model', 'clip skip': 'Clip skip',
+        'sampler': 'Sampler', 'steps': 'Steps', 'cfg scale': 'CFG scale',
+    };
+    type = META_LABELS[String(type || '').toLowerCase()] || type;
     let is_positive = false;
     let is_negative = false;
     switch (type) {
