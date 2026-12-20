@@ -1096,7 +1096,6 @@ function metaToTxt2Img(event, type, element) {
         return;
     }
     const isAppend = event && event.shiftKey;
-    const genButton = gradioApp().querySelector('#txt2img_extra_tabs > div > button');
     let input = element.querySelector('dd').textContent;
     let inf;
     if (input.endsWith(',')) {
@@ -1154,7 +1153,7 @@ function metaToTxt2Img(event, type, element) {
     const prompt = gradioApp().querySelector('#txt2img_prompt textarea');
     const neg_prompt = gradioApp().querySelector('#txt2img_neg_prompt textarea');
     const cfg_scale = gradioApp().querySelector('#txt2img_cfg_scale > div:nth-child(2) > div > input');
-    if (!genButton || !prompt || !neg_prompt || !cfg_scale) return;
+    if (!prompt || !neg_prompt || !cfg_scale) return;
     let final = '';
     const prompt_addon = _currentGenParamsPad(null);
     if (is_positive) {
@@ -1178,7 +1177,7 @@ function metaToTxt2Img(event, type, element) {
     }
     genInfo_to_txt2img(final, false);
     hideCivitaiOverlay();
-    sendClick(genButton);
+    goToTxt2imgGeneration();
 }
 
 // Creates a list of the selected models.
@@ -1709,13 +1708,21 @@ function prepareSelectedBrowserDownload(
 // enough from the model-info overlay opened on a txt2img card, but from the CivitAI
 // Browser tab the prompt was filled invisibly and the screen stayed put — it looked
 // like nothing was sent. switch_to_txt2img() is the WebUI's own main-tab switcher.
+// txt2img's "Generation" sub-tab button. Gradio 4 renders it as a direct child of
+// the tab nav div; Gradio 6 nests it deeper, so fall back to the first tab button.
+function _txt2imgGenerationButton() {
+    const app = gradioApp();
+    return app.querySelector('#txt2img_extra_tabs > div > button')
+        || app.querySelector('#txt2img_extra_tabs button[role="tab"]');
+}
+
 function goToTxt2imgGeneration() {
     const txt2imgTab = gradioApp().querySelector('#tab_txt2img');
     const onTxt2img = txt2imgTab && txt2imgTab.offsetParent !== null;
     if (!onTxt2img && typeof switch_to_txt2img === 'function') {
         switch_to_txt2img();
     }
-    const genButton = gradioApp().querySelector('#txt2img_extra_tabs > div > button');
+    const genButton = _txt2imgGenerationButton();
     if (genButton) sendClick(genButton);
     if (!onTxt2img) {
         // The window keeps the Browser tab's scroll position (often far down the
@@ -1842,19 +1849,18 @@ function copyTriggerWord(text, btn) {
 
 function sendTagsToPrompt(tags) {
     if (!tags || !tags.trim()) return;
-    const genButton = gradioApp().querySelector('#txt2img_extra_tabs > div > button');
     const prompt = gradioApp().querySelector('#txt2img_prompt textarea');
     const neg_prompt = gradioApp().querySelector('#txt2img_neg_prompt textarea');
     const cfg_scale = gradioApp().querySelector('#txt2img_cfg_scale > div:nth-child(2) > div > input');
-    if (!genButton || !prompt || !neg_prompt || !cfg_scale) return;
+    if (!prompt || !neg_prompt || !cfg_scale) return;
     const prompt_addon = _currentGenParamsPad(null);
     const cleanTags = tags.trimEnd().replace(/,\s*$/, '');
     const existing = (prompt.value || '').trimEnd().replace(/,\s*$/, '');
     const combined = existing ? existing + ', ' + cleanTags : cleanTags;
     const final = combined + '\nNegative prompt: ' + (neg_prompt.value || '') + '\n' + prompt_addon;
     genInfo_to_txt2img(final, false);
-    sendClick(genButton);
     hideCivitaiOverlay();
+    goToTxt2imgGeneration();
 }
 
 // Sends txt2img info to txt2img tab
