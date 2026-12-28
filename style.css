@@ -999,6 +999,15 @@
     margin: 0px !important;
     display: flex;
     justify-content: center;
+    /* Gradio 6 writes overflow: auto inline, which clips the panel to the button. */
+    overflow: visible !important;
+}
+
+/* Gradio 6 drops the checkboxes' 160px minimum and squeezes them all into one line. */
+#toggles > .form > .gradio-checkbox,
+#togglesL > .form > .gradio-checkbox {
+    min-width: min(160px, 100%) !important;
+    overflow: visible !important;
 }
 
 #filterBox {
@@ -1030,6 +1039,12 @@
     width: 300px;
     z-index: 100 !important;
     margin-top: 55px;
+    box-shadow: #000000 0px 0px 2px 0px;
+}
+
+.dark #filterBox > div:nth-child(3),
+.dark #filterBoxL > div:nth-child(3) {
+    box-shadow: #ffffff 0px 0px 2px 0px;
 }
 
 .browser_tooltip {

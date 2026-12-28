@@ -376,8 +376,8 @@ function adjustFilterBoxAndButtons() {
     const element = document.querySelector('#filterBox') || document.querySelector('#filterBoxL');
     if (!element) return;
 
-    const childDiv = element.querySelector('div:nth-child(3)');
-    if (!childDiv) return;
+    // Not there until the first opening on Gradio 6; the rest of the layout does not wait for it.
+    const childDiv = element.querySelector(':scope > div:nth-child(3)');
 
     const isLargeScreen = window.innerWidth >= 1250;
     const isMediumScreen = window.innerWidth < 1250 && window.innerWidth > 915;
@@ -404,7 +404,10 @@ function adjustFilterBoxAndButtons() {
         }
     }
 
-    childDiv.style.marginLeft = isLargeScreen ? '0px' : isMediumScreen ? `${1250 - window.innerWidth}px` : '0px';
+    if (childDiv) {
+        childDiv.style.marginLeft = isLargeScreen ? '0px' : isMediumScreen ? `${1250 - window.innerWidth}px` : '0px';
+        childDiv.style.width = window.innerWidth < 530 ? '300px' : '400px';
+    }
     element.style.justifyContent = isLargeScreen || isMediumScreen ? 'center' : 'flex-start';
 
     const pageBtn1 = document.querySelector('#pageBtn1');
@@ -413,18 +416,16 @@ function adjustFilterBoxAndButtons() {
     const pageBoxMobile = document.querySelector('#pageBoxMobile');
 
     if (window.innerWidth < 530) {
-        childDiv.style.width = '300px';
         if (pageBoxMobile) {
             pageBtn1 && pageBoxMobile.appendChild(pageBtn1);
             pageBtn2 && pageBoxMobile.appendChild(pageBtn2);
             pageBoxMobile.style.paddingBottom = '15px';
         }
     } else {
-        childDiv.style.width = '400px';
         if (pageBox) {
             pageBtn1 && pageBox.insertBefore(pageBtn1, pageBox.firstChild);
             pageBtn2 && pageBox.appendChild(pageBtn2);
-            pageBoxMobile.style.paddingBottom = '0px';
+            if (pageBoxMobile) pageBoxMobile.style.paddingBottom = '0px';
         }
     }
 }
@@ -529,24 +530,22 @@ function createTooltip(element, hover_element, insertText) {
     }
 }
 
-// Function that closes filter dropdown if clicked outside the dropdown
+// Closes the filter panel on a click outside it, and places it when it opens.
+// The panel is looked up on every click: Gradio 6 mounts it only once it is opened.
 function setupClickOutsideListener() {
-    var filterBox = document.getElementById('filterBoxL') || document.getElementById('filterBox');
-    if (!filterBox) return;
-    var filterButton = filterBox.children[1];
-    var dropDown = filterBox.getElementsByTagName('div')[2];
+    document.addEventListener('click', (event) => {
+        const filterBox = document.querySelector('#filterBox, #filterBoxL');
+        const filterButton = filterBox?.querySelector(':scope > .label-wrap');
+        if (!filterButton) return;
 
-    function clickOutsideHandler(event) {
-        var target = event.target;
-        if (!filterBox.contains(target)) {
-            if (!dropDown.contains(target)) {
-                if (filterButton.className.endsWith('open')) {
-                    filterButton.click();
-                }
-            }
+        // composedPath() still holds elements the click itself removed (a dropdown option or token).
+        const path = event.composedPath();
+        if (path.includes(filterButton)) {
+            setTimeout(adjustFilterBoxAndButtons, 0);
+        } else if (!path.includes(filterBox) && filterButton.classList.contains('open')) {
+            filterButton.click();
         }
-    }
-    document.addEventListener('click', clickOutsideHandler);
+    });
 }
 
 // Create hyperlink in settings to CivitAI account settings
