@@ -2,6 +2,7 @@
 
 import ast
 import json
+import os
 import sys
 import types
 from pathlib import Path
@@ -15,7 +16,9 @@ from test_civarchive_recovered_html import _RecoveredTestCase
 NEW_BASES = ('Qwen 2.1', 'MiniMax H3', 'MiniMax H3 Image', 'Flux.3 Klein',
              'Flux.3 Klein-base', 'MOSS Image', 'Iris 3B', 'Krea 2 Turbo',
              'LTXV2', 'LTXV 2.3', 'LTXV 2.5', 'Fibo 2.0', 'Fibo 2.0 Turbo',
-             'Ming Image Design 0.1', 'Ming Image Design Layer 0.1')
+             'Ming Image Design 0.1', 'Ming Image Design Layer 0.1',
+             'Ideogram 4.0', 'Ideogram 4.5', 'Ideogram 4.6', 'Anima Turbo', 'Ernie Turbo',
+             'Qwen 2.1 Turbo', 'PAN 2', 'SenseNova U1.6', 'P-JiT 21K', 'Iris-Z')
 
 # Hub repository → canonical base name, shared by Hugging Face and ModelScope.
 REPOSITORIES = (
@@ -38,6 +41,22 @@ REPOSITORIES = (
     ('OpenMOSS-Team/MOSS-Image-Base', 'MOSS Image'),
     ('speridlabs/iris-3b', 'Iris 3B'),
     ('krea/Krea-2-Turbo', 'Krea 2 Turbo'),
+    ('krea/Krea-2-Raw', 'Krea 2'),
+    ('Qwen/Qwen-Image-2.1-Turbo', 'Qwen 2.1 Turbo'),
+    ('Tongyi-MAI/Z-Image', 'ZImageBase'),
+    ('Tongyi-MAI/Z-Image-Turbo', 'ZImageTurbo'),
+    ('baidu/ERNIE-Image', 'Ernie'),
+    ('baidu/ERNIE-Image-Turbo', 'Ernie Turbo'),
+    ('ideogram-ai/ideogram-4-fp8', 'Ideogram 4.0'),
+    ('ideogram-ai/Ideogram-4.6-dev', 'Ideogram 4.6'),
+    ('lodestones/Chroma1-HD', 'Chroma'),
+    ('Alpha-VLLM/Lumina-Image-2.0', 'Lumina'),
+    ('Lightricks/LTX-Video', 'LTXV'),
+    ('IFM/PAN2', 'PAN 2'),
+    ('IFM/FastPAN2', 'PAN 2'),
+    ('sensenova/SenseNova-U1.6-8B-MoT', 'SenseNova U1.6'),
+    ('Linum-AI/pjit-21k', 'P-JiT 21K'),
+    ('speridlabs/iris-z', 'Iris-Z'),
     ('Lightricks/LTX-2', 'LTXV2'),
     ('Lightricks/LTX-2.3', 'LTXV 2.3'),
     ('Lightricks/LTX-2.5', 'LTXV 2.5'),
@@ -66,7 +85,7 @@ class TestNewBaseModels(_RecoveredTestCase):
         # CivitAI models Forge Neo cannot run (SD2/SD3 were removed upstream,
         # Flux.2 runs only as Klein, Wan 2.2 only as 14B, Flux.3 is API-only)
         # and labels CivitAI dropped stay out of the filters.
-        for base in ('Ideogram 4.0', 'Boogu', 'HiDream', 'Flux.3', 'SD 2.1',
+        for base in ('Boogu', 'Krea 3', 'Qwen 2', 'Qwen 3', 'HiDream', 'Flux.3', 'SD 2.1',
                      'SD 3.5', 'SDXL Turbo', 'MOSS Image Base', 'Flux.2 D',
                      'Wan Video 2.2 TI2V-5B'):
             with self.subTest(base=base):
@@ -85,7 +104,11 @@ class TestNewBaseModels(_RecoveredTestCase):
                             ('Flux.2 Klein 4B', 'F2'), ('Flux.2 Future', 'F2'),
                             ('Flux.3 Klein', 'F3'), ('Flux.3 Klein-base', 'F3'),
                             ('Flux.3 Future', 'F3'), ('Flux 3 Video', 'F3'),
-                            ('Krea 2', 'Krea'), ('Krea 2 Turbo', 'Krea'),
+                            ('Krea 2', 'Krea2'), ('Krea 2 Turbo', 'Krea2'), ('Krea 3', 'Krea3'),
+                            ('Qwen 2', 'Q2'), ('Qwen 3', 'Q3'), ('Qwen 2.1 Turbo', 'Q21'),
+                            ('Ideogram 4.0', 'Ideo'), ('Ideogram 4.6', 'Ideo'), ('PAN 2', 'PAN2'),
+                            ('SenseNova U1.6', 'Sense'), ('P-JiT 21K', 'PJiT'), ('Iris-Z', 'IrisZ'),
+                            ('OpenAI', ''),
                             ('MOSS Image', 'MOSS'), ('MOSS Image Base', 'MOSS'),
                             ('Iris 3B', 'Iris'),
                             ('LTXV', 'LTX'), ('LTXV2', 'LTX2'),
@@ -98,14 +121,21 @@ class TestNewBaseModels(_RecoveredTestCase):
             for base, folder in (('Qwen', 'Qwen'), ('Qwen 2.1', 'Qwen 2.1'),
                                  ('MiniMax H3', 'MiniMax H3'),
                                  ('MiniMax H3 Image', 'MiniMax H3'),
-                                 ('Fibo 2.0', 'Fibo'), ('Fibo 2.0 Turbo', 'Fibo'),
+                                 ('Fibo 2.0', 'Fibo 2'), ('Fibo 2.0 Turbo', 'Fibo 2'),
                                  ('Ming Image Design 0.1', 'Ming Image'),
                                  ('Ming Image Design Layer 0.1', 'Ming Image'),
                                  ('Flux.1 D', 'Flux.1'), ('Flux.1 Krea', 'Flux.1'),
                                  ('FLUX.1', 'Flux.1'), ('Flux', 'Flux.1'),
                                  ('Flux.2 Klein 9B-base', 'Flux.2'),
                                  ('Flux.3 Klein', 'Flux.3'), ('Flux.3 Klein-base', 'Flux.3'),
-                                 ('Krea 2', 'Krea'), ('Krea 2 Turbo', 'Krea'),
+                                 ('Krea 2', 'Krea 2'), ('Krea 2 Turbo', 'Krea 2'), ('Krea 3', 'Krea 3'),
+                                 ('Qwen 2', 'Qwen 2'), ('Qwen 3', 'Qwen 3'), ('Qwen 2.1 Turbo', 'Qwen 2.1'),
+                                 ('Ideogram 4.0', 'Ideogram 4'), ('Ideogram 4.6', 'Ideogram 4'),
+                                 ('PAN 2', 'PAN 2'), ('SenseNova U1.6', 'SenseNova U1'),
+                                 ('P-JiT 21K', 'P-JiT 21K'), ('Iris-Z', 'Iris-Z'),
+                                 ('Anima Turbo', 'Anima'), ('Ernie Turbo', 'Ernie'),
+                                 # "OpenAI" contains "NAI" but is not NoobAI.
+                                 ('OpenAI', 'Other'), ('NAI', 'NoobAI'), ('NoobAI', 'NoobAI'), ('LTX', 'LTX'),
                                  ('MOSS Image', 'MOSS Image'), ('MOSS Image Base', 'MOSS Image'),
                                  ('Iris 3B', 'Iris 3B'),
                                  ('LTXV', 'LTX'), ('LTXV2', 'LTX 2'),
@@ -145,6 +175,53 @@ class TestNewBaseModels(_RecoveredTestCase):
                     self.assertEqual(detected, base)
                     self.assertTrue(source._matches_base_model_filter({'baseModel': detected}, targets))
                     self.assertFalse(source._matches_base_model_filter({'baseModel': 'Qwen'}, targets))
+
+    def test_repository_name_corrects_the_declared_parent(self):
+        # Real tags: these repositories declare a parent that is not their label.
+        source = self.api._browser_sources.get_browser_source('huggingface')
+        for repo, parent, base in (
+            ('krea/Krea-2-Turbo', 'krea/Krea-2-Raw', 'Krea 2 Turbo'),
+            ('Qwen/Qwen-Image-2.1-Turbo', 'Qwen/Qwen-Image-2.1', 'Qwen 2.1 Turbo'),
+            ('speridlabs/iris-z', 'black-forest-labs/FLUX.2-dev', 'Iris-Z'),
+            ('circlestone-labs/Anima', 'nvidia/Cosmos-Predict2-2B-Text2Image', 'Anima'),
+            # A LoRA keeps the exact parent it declares.
+            ('someone/krea-2-style-lora', 'krea/Krea-2-Turbo', 'Krea 2 Turbo'),
+            ('someone/my-model', 'someone/unknown-parent', 'someone/unknown-parent'),
+        ):
+            with self.subTest(repo=repo):
+                self.assertEqual(source._detect_base_model(['base_model:' + parent], repo, repo), base)
+
+    def test_family_names_match_whole_words_only(self):
+        for name in ('huggingface', 'modelscope'):
+            source = self.api._browser_sources.get_browser_source(name)
+            for text in ('owner/quiz-image', 'owner/krea-2024', 'owner/japan2', 'jax/pjit'):
+                with self.subTest(source=name, text=text):
+                    self.assertIsNone(source._match_base_model(text))
+
+    def test_download_folder_follows_the_chosen_version(self):
+        # The stubs replace civitai_download, so load the shipped functions alone.
+        path = Path(__file__).resolve().parents[1] / 'scripts' / 'civitai_download.py'
+        names = {'_version_base_model', '_resolve_auto_organize_path'}
+        body = [n for n in ast.parse(path.read_text(encoding='utf-8')).body
+                if isinstance(n, ast.FunctionDef) and n.name in names]
+        root = Path(self.tmp) / 'Lora'
+        (root / 'Fibo2').mkdir(parents=True)
+        listing = {'items': [{'id': 7, 'modelVersions': [
+            {'id': 3, 'baseModel': 'MOSS Image'}, {'id': 2, 'baseModel': 'Krea 2'},
+            {'id': 1, 'baseModel': 'Fibo 2.0'}]}]}
+        namespace = {
+            'os': os, '_file': self.fm, 'debug_print': lambda *args: None,
+            'opts': types.SimpleNamespace(civitai_neo_auto_organize=True),
+            'gl': types.SimpleNamespace(json_info=listing),
+            '_api': types.SimpleNamespace(
+                contenttype_folder=lambda ct: str(root) if ct == 'LORA' else None,
+                model_id_matches=lambda a, b: str(a) == str(b)),
+        }
+        exec(compile(ast.Module(body=body, type_ignores=[]), str(path), 'exec'), namespace)
+        resolve = namespace['_resolve_auto_organize_path']
+        for version_id, folder in ((2, 'Krea 2'), ('2', 'Krea 2'), (1, 'Fibo2'), (None, 'MOSS Image')):
+            with self.subTest(version_id=version_id):
+                self.assertEqual(Path(resolve(7, str(root), version_id)), root / folder)
 
     def test_h3_huggingface_search_includes_its_video_pipeline(self):
         source = self.api._browser_sources.get_browser_source('huggingface')

@@ -77,6 +77,11 @@ CHECKPOINT_BASES = {
     'MiniMaxH3': ('MiniMax H3',),
     'Iris': ('Iris 3B',),
     'MingImage': ('Ming Image',),
+    'Ideogram': ('Ideogram 4.0',),
+    'PAN2': ('PAN 2',),
+    'SenseNova': ('SenseNova U1.6',),
+    'PJiT': ('P-JiT 21K',),
+    'IrisZ': ('Iris-Z',),
 }
 
 MAX_HEADER = 100 * 1024 * 1024

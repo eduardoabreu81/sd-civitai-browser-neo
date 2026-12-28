@@ -102,7 +102,7 @@ The v1.0.x releases (early-access check per version, video previews, safer updat
 ### 🗂️ Auto-Organization ⭐
 *[Full details on the Wiki →](https://github.com/eduardoabreu81/sd-civitai-browser-neo/wiki/Feature-Auto-Organization)*
 
-- New downloads automatically sorted into subfolders by base model (SDXL/, Pony/, Flux.1/, Flux.2/, Flux.3/, …)
+- New downloads automatically sorted into subfolders by base model, one per model generation (SDXL/, Pony/, Flux.2/, Flux.3/, Krea 2/, …), reusing the folder you already keep a family in
 - Modular: organize by base model, by LoRA category, or both
 - Validate organization, fix misplaced files, and one-click rollback (keeps last 5 backups)
 - Custom folder mapping in Settings

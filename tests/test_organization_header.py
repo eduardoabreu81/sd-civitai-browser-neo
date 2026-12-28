@@ -2,7 +2,7 @@
 
 Real cases from the library: three Anima LoRAs listed on CivitAI as Krea 2 /
 Illustrious were proposed for Krea/ and Illustrious/; FIBO 2 and FLUX 3 files
-already in the user's Fibo2/ and Flux3/ folders were proposed for new Fibo/ and
+already in the user's Fibo2/ and Flux3/ folders were proposed for new family and
 Flux.3/ folders; a FIBO 2 GGUF listed as "Other" was proposed for Other/.
 """
 
@@ -79,6 +79,18 @@ class TestExistingFamilyFolder(_ScriptsTestCase):
 
     def test_more_specific_version_the_file_also_carries(self):
         self.assertEqual(self._folder('Fibo', ['Fibo 2.0 Turbo']), 'Fibo2')
+
+    def test_downloads_pick_the_same_folder_as_the_organizer(self):
+        for base, folder in (('Fibo 2.0', 'Fibo2'), ('Flux.3 Klein', 'Flux3'), ('Anima Turbo', 'Anima'),
+                             ('Krea 2 Turbo', 'Krea 2'), ('Qwen', 'Qwen')):
+            with self.subTest(base=base):
+                self.assertEqual(self.fm.base_model_folder(self.root, base), folder)
+
+    def test_unversioned_krea_folder_is_not_reused(self):
+        # Krea/ would mix generations again; the organizer moves its files.
+        os.makedirs(os.path.join(self.root, 'Krea'))
+        self.assertEqual(self.fm.base_model_folder(self.root, 'Krea 2'), 'Krea 2')
+        self.assertEqual(self.fm.base_model_folder(self.root, 'Krea 3'), 'Krea 3')
 
     def test_other_versions_are_not_aliased(self):
         # A Qwen (v1) file must not land in the Qwen 2.1 folder.

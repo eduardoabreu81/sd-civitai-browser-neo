@@ -466,9 +466,13 @@ BASE_MODEL_SHORT = {
     'flux.1 kontext':       'F1',
     'flux.1':               'F1',
     'flux':                 'F1',
-    'krea 2':               'Krea',
-    'krea 2 turbo':         'Krea',
+    'krea 2':               'Krea2',
+    'krea 2 turbo':         'Krea2',
+    'krea 3':               'Krea3',
+    # Versioned Qwen keys come before the bare 'qwen' key (prefix fallback).
     'qwen 2.1':             'Q21',
+    'qwen 2':               'Q2',
+    'qwen 3':               'Q3',
     'qwen':                 'Qwen',
     'minimax h3 image':     'H3',
     'minimax h3':           'H3',
@@ -477,7 +481,12 @@ BASE_MODEL_SHORT = {
     'ming image':           'Ming',
     'moss image':           'MOSS',
     'moss image base':      'MOSS',
+    'ideogram 4':           'Ideo',
+    'pan 2':                'PAN2',
+    'sensenova':            'Sense',
+    'p-jit':                'PJiT',
     'iris 3b':              'Iris',
+    'iris-z':               'IrisZ',
     'z-image':              'ZIB',
     'zimageturbo':          'ZIT',
     'zimagebase':           'ZIT',
@@ -3249,7 +3258,7 @@ def _auto_organize_subfolder(content_type, model_folder, base_model):
     is_wildcard_path = (content_type == 'Wildcards') or ('wildcard' in str(model_folder).lower())
     if is_wildcard_path and not getattr(opts, 'civitai_neo_wildcard_organize_by_base', False):
         return None
-    base_folder = _file.normalize_base_model(base_model)
+    base_folder = _file.base_model_folder(model_folder, base_model)
     if not base_folder:
         return 'None'
     if not base_folder.startswith(os.sep):

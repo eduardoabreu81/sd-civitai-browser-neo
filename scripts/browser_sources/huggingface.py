@@ -16,6 +16,7 @@ import scripts.civitai_api as _api
 from scripts.civitai_global import debug_print
 
 from .base import BrowserSource
+from .base_models import match_family, refine_by_repo_name
 from .normalizer import (
     canonical_file,
     canonical_image,
@@ -103,7 +104,6 @@ class HuggingFaceSource(BrowserSource):
         "moss-image-base": "MOSS Image",
         "moss-image": "MOSS Image",
         "iris-3b": "Iris 3B",
-        "krea-2-turbo": "Krea 2 Turbo",
         "ltx-2.5": "LTXV 2.5",
         "ltx-2.3": "LTXV 2.3",
         "ltx-2": "LTXV2",
@@ -129,7 +129,8 @@ class HuggingFaceSource(BrowserSource):
         "stable-diffusion-v1-5": "SD 1.5",
         "stable-diffusion-xl-base": "SDXL",
         "stable-diffusion-xl": "SDXL",
-        "lightricks/ltx": "LTX",
+        "lightricks/ltx": "LTXV",
+        "qwen-image": "Qwen",
     }
 
     # HF pipeline_tag / tags → extension content type
@@ -623,13 +624,21 @@ class HuggingFaceSource(BrowserSource):
             lower = str(tag).lower()
             if lower.startswith("base_model:"):
                 base_value = lower.split(":", 1)[1]
-                for hint, base in self.BASE_MODEL_HINTS.items():
-                    if self._matches_base_model_hint(hint, base_value):
-                        return base
-                # Return the raw base_model value if no known mapping.
-                return base_value
+                # The parent may be a family of its own (Anima is a finetune of
+                # Cosmos): the repository name decides then, and the raw value is
+                # the last resort.
+                return (refine_by_repo_name(self._match_base_model(base_value), repo_id)
+                        or self._match_base_model(repo_id)
+                        or base_value)
 
         text = " ".join(tags).lower() + " " + repo_id.lower() + " " + model_id.lower()
+        return self._match_base_model(text)
+
+    def _match_base_model(self, text: str) -> Optional[str]:
+        """Base-model label found in a repository name or tag text, or None."""
+        family = match_family(text)
+        if family:
+            return family
         for hint, base in self.BASE_MODEL_HINTS.items():
             if self._matches_base_model_hint(hint, text):
                 return base
@@ -676,7 +685,7 @@ class HuggingFaceSource(BrowserSource):
         # not by the broad "stable-diffusion" tag.
         if video_search:
             filters = ["text-to-video", "image-to-video"]
-            if any(str(base).strip().lower() == "minimax h3" for base in target_base_models):
+            if any(str(base).strip().lower() in {"minimax h3", "pan 2"} for base in target_base_models):
                 filters.append("image-text-to-video")
             return filters
 
@@ -735,6 +744,7 @@ class HuggingFaceSource(BrowserSource):
             "ltxv 2.3",
             "ltxv 2.5",
             "minimax h3",
+            "pan 2",
         }
         return any(str(base).strip().lower() in video_base_models for base in target_base_models)
 
@@ -779,6 +789,9 @@ class HuggingFaceSource(BrowserSource):
                 return candidates[lower]
             return None
 
+        family = match_family(lower)
+        if family:
+            return family
         for hint, base in self.BASE_MODEL_HINTS.items():
             if self._matches_base_model_hint(hint, lower):
                 return base

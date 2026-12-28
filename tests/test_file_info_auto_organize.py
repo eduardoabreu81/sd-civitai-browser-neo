@@ -22,7 +22,7 @@ class _AutoOrganizeCase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.api = _load_civitai_api_with_stubs()
-        cls.api._file.normalize_base_model = lambda base: {'SDXL 1.0': 'SDXL'}.get(base)
+        cls.api._file.base_model_folder = lambda root, base: {'SDXL 1.0': 'SDXL'}.get(base)
 
     def tearDown(self):
         for attr in _OPTS:

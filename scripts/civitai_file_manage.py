@@ -3918,19 +3918,28 @@ def get_model_categories():
         'Flux.3': ['FLUX.3', 'FLUX 3', 'FLUX-3'],
         'Flux.2': ['FLUX.2', 'FLUX 2', 'FLUX-2'],
         'Flux.1': ['FLUX'],
-        'Krea': ['KREA'],
+        # One folder per Krea generation; an unversioned "Krea" is Krea 2.
+        'Krea 3': ['KREA 3', 'KREA-3', 'KREA3'],
+        'Krea 2': ['KREA'],
         'Wan': ['WAN'],
         'LTX 2': ['LTXV2', 'LTXV 2', 'LTX-2', 'LTX 2'],
-        'LTX': ['LTXV'],
+        'LTX': ['LTX'],
         'Qwen 2.1': ['QWEN 2.1', 'QWEN IMAGE 2.1', 'QWEN-IMAGE-2.1'],
+        'Qwen 2': ['QWEN 2'],
+        'Qwen 3': ['QWEN 3'],
         'Qwen': ['QWEN'],
         'MiniMax H3': ['MINIMAX H3', 'MINIMAX-H3'],
         'Ming Image': ['MING IMAGE', 'MING-IMAGE'],
         'MOSS Image': ['MOSS IMAGE', 'MOSS-IMAGE'],
+        'Ideogram 4': ['IDEOGRAM'],
+        'PAN 2': ['PAN 2', 'PAN2'],
+        'SenseNova U1': ['SENSENOVA'],
+        'P-JiT 21K': ['P-JIT', 'PJIT'],
         'Iris 3B': ['IRIS 3B', 'IRIS-3B'],
+        'Iris-Z': ['IRIS-Z', 'IRIS Z'],
         'Z-Image': ['Z-IMAGE', 'ZIMAGE', 'Z IMAGE', 'ZIMAGETURBO', 'ZIMAGEBASE'],
         'Ernie': ['ERNIE'],
-        'Fibo': ['FIBO'],
+        'Fibo 2': ['FIBO'],
         'Lumina': ['LUMINA'],
         'Anima': ['ANIMA'],
         'Chroma': ['CHROMA'],
@@ -3958,6 +3967,15 @@ def _debug_log(message):
     if getattr(opts, 'civitai_neo_debug_organize', False):
         debug_print(message)
 
+# Patterns short enough to turn up inside unrelated names: "OpenAI" contains "NAI".
+_WHOLE_WORD_PATTERNS = frozenset({'NAI', 'PAN 2', 'PAN2'})
+
+def _pattern_matches(pattern, base_model_upper):
+    """True when a category pattern is found in an upper-cased base model name."""
+    if pattern in _WHOLE_WORD_PATTERNS:
+        return bool(re.search(rf'(?<![A-Z0-9]){re.escape(pattern)}(?![A-Z0-9])', base_model_upper))
+    return pattern in base_model_upper
+
 def normalize_base_model(base_model):
     """
     Normalize baseModel from CivitAI to folder-friendly name
@@ -3981,7 +3999,7 @@ def normalize_base_model(base_model):
     # Check each category's patterns
     for folder_name, patterns in categories.items():
         for pattern in patterns:
-            if pattern.upper() in base_model_upper:
+            if _pattern_matches(pattern.upper(), base_model_upper):
                 _debug_log(f"MATCH! '{pattern}' found in '{base_model_upper}' → Folder: '{folder_name}'")
 
                 # Optional Wan subtype splitting (I2V / T2V / TI2V)
@@ -4357,8 +4375,8 @@ def existing_family_folder(root_folder, folder_name, base_names=(), subdir_cache
 
     folder_name itself when it exists. Otherwise an existing subfolder that is the
     same family under the user's own spelling: 'Flux3' for 'Flux.3', or a more
-    specific version the file's own base name also carries ('Fibo2' for 'Fibo'
-    when the base is 'Fibo 2.0 Turbo'). Only a unique match counts; 'Other' and
+    specific version the file's own base name also carries ('Chroma1' for 'Chroma'
+    when the base is 'Chroma1-HD'). Only a unique match counts; 'Other' and
     nested targets (Wan/I2V) are never aliased.
     """
     if not folder_name or folder_name == 'Other' or os.sep in folder_name or '/' in folder_name:
@@ -4384,6 +4402,19 @@ def existing_family_folder(root_folder, folder_name, base_names=(), subdir_cache
         if same or more_specific:
             matches.append(sub)
     return matches[0] if len(matches) == 1 else folder_name
+
+
+def base_model_folder(root_folder, base_model):
+    """Folder under root_folder where a download of this base model goes.
+
+    The same choice the organizer makes, so a download lands in the folder the
+    user already keeps the family in ('Fibo2', 'Flux3') instead of a parallel one.
+    None/'' when the model belongs in the root.
+    """
+    folder = normalize_base_model(base_model)
+    if not folder:
+        return folder
+    return existing_family_folder(str(root_folder), folder, [base_model])
 
 
 def analyze_organization_plan(folders, progress=None, organize_by_base=True, organize_by_category=False):
@@ -4491,7 +4522,7 @@ def analyze_organization_plan(folders, progress=None, organize_by_base=True, org
             if not base_model_folder:
                 continue
             # Reuse the folder the user already keeps this family in (Fibo2 for
-            # "Fibo", Flux3 for "Flux.3") instead of creating a parallel one.
+            # "Fibo 2", Flux3 for "Flux.3") instead of creating a parallel one.
             base_model_folder = existing_family_folder(
                 root_folder, base_model_folder, [base_model_raw] + list(header_bases), _subdir_cache)
             organization_plan['files_with_info'] += 1

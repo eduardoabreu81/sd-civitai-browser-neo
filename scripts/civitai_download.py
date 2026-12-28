@@ -627,8 +627,8 @@ def selected_to_queue(model_list, subfolder, download_start, create_json, curren
 
             if auto_organize and output_basemodel and (not is_wildcard or wildcard_by_base):
                 # Use auto-organization: determine folder from baseModel
-                from scripts.civitai_file_manage import normalize_base_model, categorize_lora_by_tags, get_lora_category_from_sidecar
-                base_folder = normalize_base_model(output_basemodel)
+                from scripts.civitai_file_manage import base_model_folder, categorize_lora_by_tags, get_lora_category_from_sidecar
+                base_folder = base_model_folder(model_folder, output_basemodel)
                 if base_folder:
                     # Optional LoRA category subfolder based on tags
                     lora_category_sort = getattr(opts, 'civitai_neo_lora_category_sort', False)
@@ -977,7 +977,21 @@ def gr_progress_threadable():
     return progress
 
 
-def _resolve_auto_organize_path(model_id, install_path):
+def _version_base_model(versions, version_id=None):
+    """baseModel of the chosen version, else of the first version that has one.
+
+    One page can publish the same LoRA for several families, so the newest
+    version's base model is only a guess when the chosen one is unknown.
+    """
+    versions = versions or []
+    if version_id is not None:
+        for ver in versions:
+            if str(ver.get('id')) == str(version_id) and ver.get('baseModel'):
+                return ver['baseModel']
+    return next((ver['baseModel'] for ver in versions if ver.get('baseModel')), None)
+
+
+def _resolve_auto_organize_path(model_id, install_path, version_id=None):
     """If auto-organize is enabled and the chosen install path is the raw content-type
     root (e.g. Stable-diffusion/), fetch the model's baseModel and return the proper
     subfolder. This guards against race conditions where the detail panel has not yet
@@ -1005,10 +1019,7 @@ def _resolve_auto_organize_path(model_id, install_path):
     if isinstance(json_data, dict):
         for item in json_data.get('items', []):
             if _api.model_id_matches(item.get('id'), model_id):
-                for ver in item.get('modelVersions', []):
-                    base_model = ver.get('baseModel')
-                    if base_model:
-                        break
+                base_model = _version_base_model(item.get('modelVersions'), version_id)
             if base_model:
                 break
 
@@ -1019,17 +1030,14 @@ def _resolve_auto_organize_path(model_id, install_path):
             response = requests.get(url, headers=_api.get_headers(), timeout=(15, 15), proxies=proxies, verify=ssl)
             if response.status_code == 200:
                 data = response.json()
-                for ver in data.get('modelVersions', []):
-                    base_model = ver.get('baseModel')
-                    if base_model:
-                        break
+                base_model = _version_base_model(data.get('modelVersions'), version_id)
         except Exception as e:
             debug_print(f"[auto-organize defense] failed to fetch baseModel for {model_id}: {e}")
 
     if not base_model:
         return install_path
 
-    base_folder = _file.normalize_base_model(base_model)
+    base_folder = _file.base_model_folder(root_folder, base_model)
     if not base_folder:
         return install_path
     if not base_folder.startswith(os.sep):
@@ -1041,10 +1049,11 @@ def download_start(download_start, dl_url, model_filename, install_path, model_s
     global total_count, current_count
     if model_string:
         model_name, _ = _api.extract_model_info(model_string)
-    install_path = _resolve_auto_organize_path(model_id, install_path)
     # The single-download path has no explicit version id; recover it from the
-    # download URL so the early-access pre-flight checks the selected version.
+    # download URL so the folder and the early-access pre-flight follow the
+    # selected version.
     version_id = _api.version_id_from_download_url(dl_url)
+    install_path = _resolve_auto_organize_path(model_id, install_path, version_id)
     model_item = create_model_item(dl_url, model_filename, install_path, model_name, version_name, model_sha256, model_id, create_json, version_id=version_id)
 
     if model_item:

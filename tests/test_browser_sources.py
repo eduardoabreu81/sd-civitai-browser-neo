@@ -1122,7 +1122,7 @@ class TestModelScopeAdapter(unittest.TestCase):
         self.assertEqual(model['browserSource'], 'modelscope')
         self.assertEqual(model['browserSourceId'], 'fal/Qwen-Image-Edit-2511-Multiple-Angles-LoRA')
         self.assertEqual(model['type'], 'LORA')
-        self.assertEqual(model['baseModel'], 'Qwen Image')
+        self.assertEqual(model['baseModel'], 'Qwen')
         version = model['modelVersions'][0]
         self.assertEqual(version['name'], '20260617081836')
         self.assertEqual(version['trainedWords'], ['qwen image edit'])

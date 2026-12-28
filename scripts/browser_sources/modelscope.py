@@ -19,6 +19,7 @@ import scripts.civitai_api as _api
 from scripts.civitai_global import debug_print
 
 from .base import BrowserSource
+from .base_models import match_family, refine_by_repo_name
 from .normalizer import (
     canonical_file,
     canonical_image,
@@ -135,7 +136,6 @@ class ModelScopeSource(BrowserSource):
         "moss-image-base": "MOSS Image",
         "moss-image": "MOSS Image",
         "iris-3b": "Iris 3B",
-        "krea-2-turbo": "Krea 2 Turbo",
         "ltx-2.5": "LTXV 2.5",
         "ltx-2.3": "LTXV 2.3",
         "ltx-2": "LTXV2",
@@ -161,10 +161,10 @@ class ModelScopeSource(BrowserSource):
         "stable-diffusion-1": "SD 1.5",
         "stable-diffusion-v1-5": "SD 1.5",
         "stable-diffusion-xl-base": "SDXL",
-        "lightricks/ltx": "LTX",
-        "ltx": "LTX",
+        "lightricks/ltx": "LTXV",
+        "ltx": "LTXV",
         "qwen": "Qwen",
-        "qwen-image": "Qwen Image",
+        "qwen-image": "Qwen",
     }
 
     # ModelScope BaseModel repo_id → extension base model
@@ -181,8 +181,8 @@ class ModelScopeSource(BrowserSource):
         "stabilityai/stable-diffusion-xl-base-1.0": "SDXL",
         "runwayml/stable-diffusion-v1-5": "SD 1.5",
         "hunyuanvideo/hunyuan-video": "HunyuanVideo",
-        "lightricks/ltx-video": "LTX",
-        "lightricks/ltxv": "LTX",
+        "lightricks/ltx-video": "LTXV",
+        "lightricks/ltxv": "LTXV",
     }
 
     # ModelScope MuseInfo stableDiffusionVersion → extension base model
@@ -202,13 +202,13 @@ class ModelScopeSource(BrowserSource):
         "WAN_2_2": "Wan",
         "HUNYUAN_VIDEO": "HunyuanVideo",
         "HUNYUAN": "HunyuanVideo",
-        "LTX": "LTX",
-        "LTXV": "LTX",
-        "LTX_VIDEO": "LTX",
+        "LTX": "LTXV",
+        "LTXV": "LTXV",
+        "LTX_VIDEO": "LTXV",
         "ANEMA": "Anima",
         "ANIMA": "Anima",
-        "QWEN_IMAGE": "Qwen Image",
-        "QWEN_IMAGE_20_B": "Qwen Image",
+        "QWEN_IMAGE": "Qwen",
+        "QWEN_IMAGE_20_B": "Qwen",
         "QWEN": "Qwen",
         "QWEN_2_1": "Qwen 2.1",
         "QWEN_IMAGE_2_1": "Qwen 2.1",
@@ -758,11 +758,18 @@ class ModelScopeSource(BrowserSource):
                 return self.BASE_MODEL_REPO_MAP[normalized_repo]
             # Extract the repo name after the slash and run heuristics on it.
             repo_name = normalized_repo.split("/")[-1] if "/" in normalized_repo else normalized_repo
-            for hint, base in self.BASE_MODEL_HINTS.items():
-                if self._matches_base_model_hint(hint, repo_name):
-                    return base
+            declared = self._match_base_model(repo_name)
+            if declared:
+                return refine_by_repo_name(declared, repo_id)
 
         text = " ".join(tags).lower() + " " + repo_id.lower() + " " + name.lower()
+        return self._match_base_model(text)
+
+    def _match_base_model(self, text: str) -> Optional[str]:
+        """Base-model label found in a repository name or tag text, or None."""
+        family = match_family(text)
+        if family:
+            return family
         for hint, base in self.BASE_MODEL_HINTS.items():
             if self._matches_base_model_hint(hint, text):
                 return base
@@ -782,7 +789,7 @@ class ModelScopeSource(BrowserSource):
         if not raw_version:
             return None
         key = str(raw_version).strip().upper().replace(" ", "_").replace("-", "_").replace(".", "_")
-        return ModelScopeSource.MUSE_BASE_MODEL_MAP.get(key)
+        return ModelScopeSource.MUSE_BASE_MODEL_MAP.get(key) or match_family(raw_version)
 
     @staticmethod
     def _matches_base_model_hint(hint: str, text: str) -> bool:
@@ -901,6 +908,9 @@ class ModelScopeSource(BrowserSource):
             if lower in candidates:
                 return candidates[lower]
             return None
+        family = match_family(lower)
+        if family:
+            return family
         for hint, base in self.BASE_MODEL_HINTS.items():
             if self._matches_base_model_hint(hint, lower):
                 return base

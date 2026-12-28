@@ -202,16 +202,18 @@ def txt2img_output(image_url):
 def get_base_models():
     # Curated on purpose: CivitAI lists base models Forge Neo cannot run, so
     # only models supported natively or through a Forge Neo extension belong
-    # here. Labels verified with CivitAI's /api/v1/enums on 2026-12-01. Some
+    # here. Labels verified with CivitAI's /api/v1/enums on 2026-12-28. Some
     # labels (Fibo 2.0, SDXL 0.9/LCM/Distilled, Wan Video) are retired
     # from CivitAI's own filter but the API still accepts them and returns
-    # models. Iris 3B has no CivitAI label and is matched through Hugging Face,
-    # ModelScope and local files.
+    # models. Iris 3B, Iris-Z, PAN 2, P-JiT and SenseNova have no CivitAI label
+    # and are matched through Hugging Face, ModelScope and local files.
     # Keep this list in sync with get_model_categories() and BASE_MODEL_SHORT.
     return [
         'Anima',
+        'Anima Turbo',
         'Chroma',
         'Ernie',
+        'Ernie Turbo',
         'Fibo 2.0',
         'Fibo 2.0 Turbo',
         'Flux.1 D',
@@ -224,8 +226,12 @@ def get_base_models():
         'Flux.2 Klein 9B-base',
         'Flux.3 Klein',
         'Flux.3 Klein-base',
+        'Ideogram 4.0',
+        'Ideogram 4.5',
+        'Ideogram 4.6',
         'Illustrious',
         'Iris 3B',
+        'Iris-Z',
         'Krea 2',
         'Krea 2 Turbo',
         'LTXV',
@@ -240,10 +246,13 @@ def get_base_models():
         'MOSS Image',
         'NoobAI',
         'Other',
+        'P-JiT 21K',
+        'PAN 2',
         'Pony',
         'Pony V7',
         'Qwen',
         'Qwen 2.1',
+        'Qwen 2.1 Turbo',
         'SD 1.4',
         'SD 1.5',
         'SD 1.5 Hyper',
@@ -254,6 +263,7 @@ def get_base_models():
         'SDXL Distilled',
         'SDXL Hyper',
         'SDXL Lightning',
+        'SenseNova U1.6',
         'Wan Video',
         'Wan Video 1.3B t2v',
         'Wan Video 14B i2v 480p',
@@ -3068,7 +3078,7 @@ def on_ui_settings():
             component_args=lambda: {'lines': 8, 'placeholder': 'Leave empty to use default categories\n\nExample:\n{\n  "SD": ["SD 1", "SD1", "SD 2", "SD2"],\n  "SDXL": ["SDXL"],\n  "Pony": ["PONY"],\n  "FLUX": ["FLUX"]\n}'},
             section=organization,
             category_id=cat_id
-        ).info('Advanced: Customize folder names and detection patterns. Leave empty for defaults (SD, SDXL, Pony, Illustrious, NoobAI, Flux.1, Flux.2, Flux.3, Krea, Wan, LTX, LTX 2, Qwen, Qwen 2.1, MiniMax H3, Ming Image, MOSS Image, Iris 3B, Z-Image, Ernie, Fibo, Lumina, Anima, Chroma)')
+        ).info('Advanced: Customize folder names and detection patterns. Leave empty for defaults (SD, SDXL, Pony, Illustrious, NoobAI, Flux.1, Flux.2, Flux.3, Krea 2, Krea 3, Wan, LTX, LTX 2, Qwen, Qwen 2, Qwen 2.1, Qwen 3, MiniMax H3, Ming Image, MOSS Image, Ideogram 4, PAN 2, SenseNova U1, P-JiT 21K, Iris 3B, Iris-Z, Z-Image, Ernie, Fibo 2, Lumina, Anima, Chroma)')
     )
 
 script_callbacks.on_ui_tabs(on_ui_tabs)
