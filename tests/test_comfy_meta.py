@@ -170,6 +170,39 @@ class TestComfyPrompts(unittest.TestCase):
                '{"model": ["1", 0], "positive": ["2", 0], "negative": ["2", 0]}}}}')
         self.assertEqual(comfy_prompts(raw)[0], 'a cat')
 
+    @staticmethod
+    def _weilin(text, **extra):
+        return {'class_type': 'WeiLinPromptUI', 'inputs': {
+            'positive': text, 'auto_random': False, 'lora_str': '[]', 'temp_str': '[]',
+            'random_template': '', 'opt_clip': ['1', 1], 'opt_model': ['1', 0], **extra}}
+
+    def _weilin_prompts(self, text, **extra):
+        graph = {'2': self._weilin(text, **extra), '3': _encode('blurry'), '5': _sampler()}
+        return comfy_prompts({'prompt': graph})
+
+    def test_weilin_prompt_node(self):
+        # CivitAI model 3092401: the editor node feeds the sampler directly.
+        self.assertEqual(self._weilin_prompts('<wlr:MOSS\\spp-epoch-09:1:1:1>, a woman, bandages.,'),
+                         ('a woman, bandages.', 'blurry'))
+        self.assertEqual(self._weilin_prompts('a cat, <wlr:style:0.7:0.8>, rain'),
+                         ('a cat, rain', 'blurry'))
+        self.assertEqual(self._weilin_prompts('<wlr:style:0.7:0.8>'), ('', 'blurry'))
+
+    def test_weilin_json_and_linked_text(self):
+        self.assertEqual(self._weilin_prompts('{"prompt": "a cat", "lora": []}')[0], 'a cat')
+        self.assertEqual(self._weilin_prompts('a cat', opt_text='photo')[0], 'photo, a cat')
+        # Text linked in from a node we can't read: half a prompt is not shown.
+        self.assertEqual(self._weilin_prompts('a cat', opt_text=['99', 0])[0], '')
+
+    def test_weilin_random_template_is_not_guessed(self):
+        self.assertEqual(
+            self._weilin_prompts('last pick', auto_random=True, random_template='people')[0], '')
+
+    def test_weilin_as_negative_and_as_string(self):
+        graph = {'2': _encode(['7', 0]), '7': self._weilin('a cat'),
+                 '3': self._weilin('ugly'), '5': _sampler()}
+        self.assertEqual(comfy_prompts({'prompt': graph}), ('a cat', 'ugly'))
+
 
 class TestFillPromptsFromComfy(unittest.TestCase):
     def setUp(self):

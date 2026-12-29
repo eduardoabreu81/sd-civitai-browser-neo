@@ -37,6 +37,11 @@ _NEG_TEXT_KEYS = ('negative_prompt', 'neg_prompt', 'text_negative')
 _BUILDER_WORDS = ('builder', 'template', 'format', 'json')
 # Wildcard / dynamic-prompt syntax: __name__ or {a|b}.
 _WILDCARD = re.compile(r'__[\w./\- ]+__|\{[^{}]*\|[^{}]*\}')
+# WeiLin prompt editor (WeiLinPromptUI, WeiLinPromptUIWithoutLora): prompt text and
+# text encoder in one node. LoRAs are typed in the text as <wlr:name:model:clip> or
+# <wlr:name:model:clip:trigger>, and the node takes the tags out before encoding.
+_WEILIN_CLASS = 'WeiLinPromptUI'
+_WEILIN_LORA = re.compile(r'<wlr:[^>]*>')
 
 _MAX_DEPTH = 24
 
@@ -79,6 +84,8 @@ class _Graph:
             # Prompt builders / formatters assemble their output from many fields
             # (MossImagePromptBuilderKJ outputs a JSON): one field is not the prompt.
             return None
+        if self._is_weilin(node):
+            return self._weilin_text(node, depth)
         inputs = node.get('inputs') or {}
         found = None
         for key in _TEXT_KEYS:
@@ -101,11 +108,48 @@ class _Graph:
             return None
         return found
 
+    @staticmethod
+    def _is_weilin(node):
+        inputs = node.get('inputs') or {}
+        return str(node.get('class_type', '')).startswith(_WEILIN_CLASS) and 'positive' in inputs
+
+    def _weilin_text(self, node, depth):
+        """Text a WeiLin prompt node encodes, or None when it can't be known.
+
+        Its text input is named 'positive' whatever the node is wired to, so the same
+        text is right for a node that feeds the negative.
+        """
+        inputs = node.get('inputs') or {}
+        if inputs.get('auto_random') and inputs.get('random_template'):
+            return None  # the prompt is drawn from a template at run time
+        parts = []
+        for key in ('opt_text', 'positive'):  # the node's own order
+            value = inputs.get(key)
+            if _is_link(value):
+                value = self.string(value[0], depth + 1)
+                if value is None:
+                    return None
+            text = _clean(value)
+            if key == 'positive' and text.startswith('{'):
+                # The editor can also store {"prompt": ..., "lora": [...]}.
+                data = _load(text)
+                if data is not None:
+                    text = _clean(data.get('prompt'))
+            if text:
+                parts.append(text)
+        text = ', '.join(parts)
+        if _WEILIN_LORA.search(text):
+            text = _WEILIN_LORA.sub('', text)
+            text = re.sub(r',\s*,', ',', text).strip().strip(',').strip()
+        return text or None
+
     def encoded_text(self, node_id, role, depth=0):
         """Prompt text behind a conditioning output, following pass-through nodes."""
         node = self.node(node_id)
         if node is None or depth > _MAX_DEPTH:
             return None
+        if self._is_weilin(node):
+            return self._weilin_text(node, depth)
         inputs = node.get('inputs') or {}
         neg_keys = [k for k in _NEG_TEXT_KEYS if k in inputs]
         if role == 'negative' and neg_keys:
