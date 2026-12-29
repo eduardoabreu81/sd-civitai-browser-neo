@@ -9,7 +9,7 @@
 [![Forge Neo](https://img.shields.io/badge/Forge-Neo-blue)](https://github.com/Haoming02/sd-webui-forge-classic/tree/neo)
 [![reForge](https://img.shields.io/badge/reForge-Gradio_6-blue)](https://github.com/Panchovix/stable-diffusion-webui-reForge)
 [![Gradio](https://img.shields.io/badge/Gradio-4.40_%7C_6-orange)](https://gradio.app/)
-[![Version](https://img.shields.io/badge/Version-1.3.0-brightgreen)](https://github.com/eduardoabreu81/sd-civitai-browser-neo/wiki/Changelog)
+[![Version](https://img.shields.io/badge/Version-1.3.1-brightgreen)](https://github.com/eduardoabreu81/sd-civitai-browser-neo/wiki/Changelog)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Wiki](https://img.shields.io/badge/📖-Wiki-blueviolet)](https://github.com/eduardoabreu81/sd-civitai-browser-neo/wiki)
 
@@ -35,6 +35,12 @@ Browse, download, and manage your model library directly inside Forge Neo — mu
 ---
 
 ## 🆕 What's New
+
+### v1.3.1 - Prompts From The WeiLin Editor
+
+- **More ComfyUI images show their prompt** - sample images made with the WeiLin prompt editor node showed only the negative prompt. Their cards now show the positive prompt too, with the "Send to txt2img" button.
+- **Cleaner text to send** - the editor's own LoRA tags (`<wlr:...>`), which Forge Neo can't read, are left out of the recovered prompt.
+- **Still no guessing** - when the editor picks its prompt at random from a template, the prompt stays blank, because the image data doesn't say which one was used.
 
 ### v1.3.0 - One Folder Per Model Generation
 
